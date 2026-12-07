@@ -1,0 +1,114 @@
+flag_id,night,building_id,building_name,unit,floor,meter_id,rule,severity,message,nights_in_a_row,first_flagged_night,supply_c,return_c,flow_m3h,power_kw,cooling_kwh,volume_m3
+F0001,2026-11-26,BLK-A,Block A,A-1209,12,MTR-A1209,R1,High,"Running total went backwards from 23,874.6 to 23,424.6 kWh.",1,2026-11-26,8.0,9.9,0.63,1.38,23424.6,10454.54
+F0002,2026-11-26,BLK-A,Block A,A-404,4,MTR-A0404,R1,High,"Running total went backwards from 21,636.3 to 21,186.3 kWh.",1,2026-11-26,7.6,9.7,0.959,2.39,21186.3,9030.92
+F0003,2026-11-26,BLK-A,Block A,A-702,7,MTR-A0702,R1,High,"Running total went backwards from 20,127.4 to 0.0 kWh.",1,2026-11-26,7.4,9.7,0.601,1.61,0.0,0.0
+F0004,2026-11-26,BLK-A,Block A,A-702,7,MTR-A0702,R2,High,Running total reset to zero: kWh and m3 both now 0.,1,2026-11-26,7.4,9.7,0.601,1.61,0.0,0.0
+F0005,2026-11-26,BLK-A,Block A,A-1207,12,MTR-A1207,E2,High,"kWh unchanged at 24,862.0 over the last 3 readings while 52.2 m3 of water passed.",3,2026-11-24,7.4,9.7,1.23,3.35,24862.0,9590.39
+F0006,2026-11-26,BLK-A,Block A,A-1411,14,MTR-A1411,E2,High,"kWh unchanged at 23,344.5 over the last 3 readings while 17.42 m3 of water passed.",9,2026-11-18,6.6,8.8,0.49,1.27,23344.5,8580.06
+F0007,2026-11-26,BLK-A,Block A,A-711,7,MTR-A0711,E2,High,"kWh unchanged at 26,364.1 over the last 3 readings while 34.45 m3 of water passed.",5,2026-11-22,8.5,10.5,0.78,1.8,26364.1,10259.56
+F0008,2026-11-26,BLK-A,Block A,A-204,2,MTR-A0204,E3,Medium,Only 0.27 kWh per m3 of water over the last 7 readings (typically 2.3).,4,2026-11-23,8.2,10.6,0.652,1.82,13871.5,5192.13
+F0009,2026-11-26,BLK-A,Block A,A-706,7,MTR-A0706,E3,Medium,Only 0.26 kWh per m3 of water over the last 7 readings (typically 2.3).,3,2026-11-24,8.6,10.8,1.061,2.69,24304.7,9404.67
+F0010,2026-11-26,BLK-A,Block A,A-R02,0,MTR-AR02,E3,Medium,Only 0.26 kWh per m3 of water over the last 7 readings (typically 2.3).,8,2026-11-19,8.1,10.1,28.609,65.9,50815.5,21928.29
+F0011,2026-11-26,BLK-A,Block A,A-107,1,MTR-A0107,T1,High,"Temperature outside 4-40 C: supply 8.4 C, return 120.0 C.",9,2026-11-18,8.4,120.0,0.684,0.0,18411.8,7681.86
+F0012,2026-11-26,BLK-A,Block A,A-703,7,MTR-A0703,T1,High,"Temperature outside 4-40 C: supply 6.8 C, return 120.0 C.",2,2026-11-25,6.8,120.0,1.085,0.0,22227.8,8370.49
+F0013,2026-11-26,BLK-A,Block A,A-105,1,MTR-A0105,T2,High,Return 6.1 C is colder than supply 6.9 C while water is flowing.,3,2026-11-24,6.9,6.1,0.528,0.0,6898.7,2414.53
+F0014,2026-11-26,BLK-A,Block A,A-802,8,MTR-A0802,T2,High,Return 7.5 C is colder than supply 8.3 C while water is flowing.,2,2026-11-25,8.3,7.5,0.649,0.0,6660.2,2731.37
+F0015,2026-11-26,BLK-A,Block A,A-505,5,MTR-A0505,T3,Medium,Supply 18.1 C is too warm for chilled water while water flows.,3,2026-11-24,18.1,19.4,0.959,1.45,8183.9,3278.57
+F0016,2026-11-26,BLK-A,Block A,A-605,6,MTR-A0605,T3,Medium,Supply 18.0 C is too warm for chilled water while water flows.,4,2026-11-23,18.0,19.2,0.829,1.16,8844.5,3338.7
+F0017,2026-11-26,BLK-A,Block A,A-111,1,MTR-A0111,F1,High,Flow -0.0731 m3/h: water running backwards through the meter.,1,2026-11-26,7.9,10.0,-0.0731,0.0,27135.4,10047.64
+F0018,2026-11-26,BLK-A,Block A,A-509,5,MTR-A0509,F1,High,Flow -0.0453 m3/h: water running backwards through the meter.,1,2026-11-26,8.3,10.9,-0.0453,0.0,24605.5,8464.65
+F0019,2026-11-26,BLK-A,Block A,A-811,8,MTR-A0811,F1,High,Flow -0.0442 m3/h: water running backwards through the meter.,2,2026-11-25,8.2,10.2,-0.0442,0.0,27344.3,12225.73
+F0020,2026-11-26,BLK-A,Block A,A-105,1,MTR-A0105,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,3,2026-11-24,6.9,6.1,0.528,0.0,6898.7,2414.53
+F0021,2026-11-26,BLK-A,Block A,A-406,4,MTR-A0406,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,3,2026-11-24,7.2,7.2,0.175,0.0,22246.8,9779.48
+F0022,2026-11-26,BLK-A,Block A,A-110,1,MTR-A0110,U1,Medium,"165.3 kWh used since the last reading, 4.9 x the usual 34.0 kWh.",1,2026-11-26,8.0,10.3,0.557,1.5,25335.8,10020.72
+F0023,2026-11-26,BLK-A,Block A,A-205,2,MTR-A0205,U1,Medium,"78.7 kWh used since the last reading, 4.5 x the usual 17.5 kWh.",1,2026-11-26,8.6,10.6,0.554,1.3,27656.3,12088.68
+F0024,2026-11-26,BLK-B,Block B,B-102,1,MTR-B0102,E3,Medium,Only 0.25 kWh per m3 of water over the last 7 readings (typically 2.3).,6,2026-11-21,6.7,9.0,0.817,2.16,6536.1,2784.79
+F0025,2026-11-26,BLK-B,Block B,B-701,7,MTR-B0701,E4,Medium,20.43 kWh per m3 of water over the last 7 readings (typically 2.3).,4,2026-11-23,8.3,16.3,0.785,7.3,27762.3,9225.69
+F0026,2026-11-26,BLK-B,Block B,B-304,3,MTR-B0304,E5,Medium,Power 2.5 kW does not match flow x temperature difference (-0.9 kW).,6,2026-11-21,6.7,5.9,0.972,2.5,24551.3,10023.77
+F0027,2026-11-26,BLK-B,Block B,B-307,3,MTR-B0307,E5,Medium,Power 2.5 kW does not match flow x temperature difference (-1.0 kW).,6,2026-11-21,7.8,7.0,1.077,2.5,16781.8,6682.11
+F0028,2026-11-26,BLK-B,Block B,B-310,3,MTR-B0310,E5,Medium,Power 2.5 kW does not match flow x temperature difference (-0.59 kW).,6,2026-11-21,8.5,7.7,0.631,2.5,30327.6,11139.13
+F0029,2026-11-26,BLK-B,Block B,B-311,3,MTR-B0311,E5,Medium,Power 2.5 kW does not match flow x temperature difference (-0.76 kW).,6,2026-11-21,7.7,6.9,0.819,2.5,29027.1,12298.89
+F0030,2026-11-26,BLK-B,Block B,B-313,3,MTR-B0313,E5,Medium,Power 2.5 kW does not match flow x temperature difference (-1.25 kW).,6,2026-11-21,6.6,5.8,1.346,2.5,18716.8,8424.93
+F0031,2026-11-26,BLK-B,Block B,B-401,4,MTR-B0401,E5,Medium,Power 2.5 kW does not match flow x temperature difference (-1.2 kW).,6,2026-11-21,7.6,6.8,1.288,2.5,29932.8,11649.3
+F0032,2026-11-26,BLK-B,Block B,B-111,1,MTR-B0111,T1,High,"Temperature outside 4-40 C: supply 8.0 C, return 120.0 C.",3,2026-11-24,8.0,120.0,0.723,0.0,4914.0,1886.39
+F0033,2026-11-26,BLK-B,Block B,B-304,3,MTR-B0304,T2,High,Return 5.9 C is colder than supply 6.7 C while water is flowing.,6,2026-11-21,6.7,5.9,0.972,2.5,24551.3,10023.77
+F0034,2026-11-26,BLK-B,Block B,B-307,3,MTR-B0307,T2,High,Return 7.0 C is colder than supply 7.8 C while water is flowing.,6,2026-11-21,7.8,7.0,1.077,2.5,16781.8,6682.11
+F0035,2026-11-26,BLK-B,Block B,B-310,3,MTR-B0310,T2,High,Return 7.7 C is colder than supply 8.5 C while water is flowing.,6,2026-11-21,8.5,7.7,0.631,2.5,30327.6,11139.13
+F0036,2026-11-26,BLK-B,Block B,B-311,3,MTR-B0311,T2,High,Return 6.9 C is colder than supply 7.7 C while water is flowing.,6,2026-11-21,7.7,6.9,0.819,2.5,29027.1,12298.89
+F0037,2026-11-26,BLK-B,Block B,B-313,3,MTR-B0313,T2,High,Return 5.8 C is colder than supply 6.6 C while water is flowing.,6,2026-11-21,6.6,5.8,1.346,2.5,18716.8,8424.93
+F0038,2026-11-26,BLK-B,Block B,B-401,4,MTR-B0401,T2,High,Return 6.8 C is colder than supply 7.6 C while water is flowing.,6,2026-11-21,7.6,6.8,1.288,2.5,29932.8,11649.3
+F0039,2026-11-26,BLK-B,Block B,B-402,4,MTR-B0402,T2,High,Return 5.8 C is colder than supply 6.6 C while water is flowing.,4,2026-11-23,6.6,5.8,0.314,0.0,4708.7,1639.14
+F0040,2026-11-26,BLK-B,Block B,B-405,4,MTR-B0405,T2,High,Return 6.3 C is colder than supply 7.1 C while water is flowing.,6,2026-11-21,7.1,6.3,0.941,0.0,7015.5,2833.64
+F0041,2026-11-26,BLK-B,Block B,B-407,4,MTR-B0407,T2,High,Return 6.7 C is colder than supply 7.5 C while water is flowing.,5,2026-11-22,7.5,6.7,0.929,0.0,11655.1,4464.54
+F0042,2026-11-26,BLK-B,Block B,B-304,3,MTR-B0304,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,6,2026-11-21,6.7,5.9,0.972,2.5,24551.3,10023.77
+F0043,2026-11-26,BLK-B,Block B,B-307,3,MTR-B0307,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,6,2026-11-21,7.8,7.0,1.077,2.5,16781.8,6682.11
+F0044,2026-11-26,BLK-B,Block B,B-310,3,MTR-B0310,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,6,2026-11-21,8.5,7.7,0.631,2.5,30327.6,11139.13
+F0045,2026-11-26,BLK-B,Block B,B-311,3,MTR-B0311,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,6,2026-11-21,7.7,6.9,0.819,2.5,29027.1,12298.89
+F0046,2026-11-26,BLK-B,Block B,B-313,3,MTR-B0313,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,6,2026-11-21,6.6,5.8,1.346,2.5,18716.8,8424.93
+F0047,2026-11-26,BLK-B,Block B,B-401,4,MTR-B0401,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,6,2026-11-21,7.6,6.8,1.288,2.5,29932.8,11649.3
+F0048,2026-11-26,BLK-B,Block B,B-402,4,MTR-B0402,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,4,2026-11-23,6.6,5.8,0.314,0.0,4708.7,1639.14
+F0049,2026-11-26,BLK-B,Block B,B-405,4,MTR-B0405,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,6,2026-11-21,7.1,6.3,0.941,0.0,7015.5,2833.64
+F0050,2026-11-26,BLK-B,Block B,B-407,4,MTR-B0407,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,5,2026-11-22,7.5,6.7,0.929,0.0,11655.1,4464.54
+F0051,2026-11-26,BLK-B,Block B,B-913,9,MTR-B0913,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,4,2026-11-23,6.9,6.9,0.243,0.0,21898.0,8917.49
+F0052,2026-11-26,BLK-B,Block B,B-505,5,MTR-B0505,U1,Medium,"108.2 kWh used since the last reading, 5.0 x the usual 21.8 kWh.",1,2026-11-26,7.2,9.6,0.571,1.55,28976.2,10410.45
+F0053,2026-11-26,BLK-C,Block C,C-1008,10,MTR-C1008,E1,High,0 kWh although 164.1 m3 of chilled water has passed.,14,2026-11-13,7.7,10.0,0.802,0.0,0.0,164.1
+F0054,2026-11-26,BLK-C,Block C,C-1310,13,MTR-C1310,E1,High,0 kWh although 108.58 m3 of chilled water has passed.,6,2026-11-21,6.7,8.9,0.533,0.0,0.0,108.58
+F0055,2026-11-26,BLK-C,Block C,C-405,4,MTR-C0405,E1,High,0 kWh although 257.01 m3 of chilled water has passed.,2,2026-11-25,8.5,10.8,1.169,0.0,0.0,257.01
+F0056,2026-11-26,BLK-C,Block C,C-R01,0,MTR-CR01,E1,High,"0 kWh although 5,780.51 m3 of chilled water has passed.",23,2026-11-04,8.2,10.2,24.258,0.0,0.0,5780.51
+F0057,2026-11-26,BLK-C,Block C,C-1008,10,MTR-C1008,E3,Medium,Only 0.0 kWh per m3 of water over the last 7 readings (typically 2.3).,14,2026-11-13,7.7,10.0,0.802,0.0,0.0,164.1
+F0058,2026-11-26,BLK-C,Block C,C-1305,13,MTR-C1305,E3,Medium,Only 0.27 kWh per m3 of water over the last 7 readings (typically 2.3).,8,2026-11-19,7.8,10.1,1.118,2.96,13595.0,5137.29
+F0059,2026-11-26,BLK-C,Block C,C-813,8,MTR-C0813,E3,Medium,Only 0.23 kWh per m3 of water over the last 7 readings (typically 2.3).,3,2026-11-24,7.2,9.1,0.998,2.18,5744.4,2613.6
+F0060,2026-11-26,BLK-C,Block C,C-R01,0,MTR-CR01,E3,Medium,Only 0.0 kWh per m3 of water over the last 7 readings (typically 2.3).,23,2026-11-04,8.2,10.2,24.258,0.0,0.0,5780.51
+F0061,2026-11-26,BLK-C,Block C,C-708,7,MTR-C0708,T1,High,"Temperature outside 4-40 C: supply 7.7 C, return 120.0 C.",1,2026-11-26,7.7,120.0,0.604,0.0,11326.4,4420.99
+F0062,2026-11-26,BLK-C,Block C,C-1512,15,MTR-C1512,T3,Medium,Supply 18.4 C is too warm for chilled water while water flows.,3,2026-11-24,18.4,19.8,0.598,0.97,23283.6,8649.04
+F0063,2026-11-26,BLK-C,Block C,C-402,4,MTR-C0402,F1,High,Flow -0.0673 m3/h: water running backwards through the meter.,1,2026-11-26,7.7,9.6,-0.0673,0.0,14603.9,6465.33
+F0064,2026-11-26,BLK-C,Block C,C-310,3,MTR-C0310,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,5,2026-11-22,7.6,7.7,0.468,0.0,26802.8,10533.45
+F0065,2026-11-26,BLK-C,Block C,C-706,7,MTR-C0706,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,6,2026-11-21,8.4,8.5,0.473,0.0,24051.0,10245.21
+F0066,2026-11-26,BLK-C,Block C,C-711,7,MTR-C0711,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,9,2026-11-18,8.2,8.2,0.174,0.0,8353.9,3127.24
+F0067,2026-11-26,BLK-C,Block C,C-807,8,MTR-C0807,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,12,2026-11-15,8.2,8.2,0.417,0.0,7100.8,2815.67
+F0068,2026-11-26,BLK-C,Block C,C-810,8,MTR-C0810,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,3,2026-11-24,8.2,8.2,0.5,0.0,7264.3,2845.21
+F0069,2026-11-26,BLK-C,Block C,C-811,8,MTR-C0811,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,5,2026-11-22,7.7,7.9,0.378,0.0,18385.3,8265.73
+F0070,2026-11-26,BLK-C,Block C,C-1602,16,MTR-C1602,U1,Medium,"143.0 kWh used since the last reading, 4.8 x the usual 29.6 kWh.",1,2026-11-26,7.2,9.0,0.645,1.34,9610.8,4319.37
+F0071,2026-11-26,BLK-D,Block D,D-711,7,MTR-D0711,E3,Medium,Only 0.27 kWh per m3 of water over the last 7 readings (typically 2.3).,5,2026-11-22,7.3,9.7,0.823,2.31,15995.2,6039.17
+F0072,2026-11-26,BLK-D,Block D,D-612,6,MTR-D0612,T1,High,"Temperature outside 4-40 C: supply 7.3 C, return 120.0 C.",4,2026-11-23,7.3,120.0,0.878,0.0,22594.0,10037.59
+F0073,2026-11-26,BLK-D,Block D,D-1001,10,MTR-D1001,T3,Medium,Supply 17.2 C is too warm for chilled water while water flows.,5,2026-11-22,17.2,18.7,0.985,1.72,27573.6,10578.57
+F0074,2026-11-26,BLK-D,Block D,D-1009,10,MTR-D1009,T3,Medium,Supply 16.0 C is too warm for chilled water while water flows.,3,2026-11-24,16.0,17.4,0.794,1.29,11677.0,4444.39
+F0075,2026-11-26,BLK-D,Block D,D-108,1,MTR-D0108,T3,Medium,Supply 18.1 C is too warm for chilled water while water flows.,3,2026-11-24,18.1,19.6,1.016,1.77,27184.2,11448.54
+F0076,2026-11-26,BLK-D,Block D,D-111,1,MTR-D0111,T3,Medium,Supply 17.6 C is too warm for chilled water while water flows.,3,2026-11-24,17.6,18.9,0.86,1.3,13440.1,4849.71
+F0077,2026-11-26,BLK-D,Block D,D-207,2,MTR-D0207,T3,Medium,Supply 17.4 C is too warm for chilled water while water flows.,3,2026-11-24,17.4,18.9,0.943,1.65,20439.5,8617.9
+F0078,2026-11-26,BLK-D,Block D,D-210,2,MTR-D0210,T3,Medium,Supply 16.6 C is too warm for chilled water while water flows.,4,2026-11-23,16.6,17.9,0.624,0.94,4865.4,1729.8
+F0079,2026-11-26,BLK-D,Block D,D-301,3,MTR-D0301,T3,Medium,Supply 17.1 C is too warm for chilled water while water flows.,5,2026-11-22,17.1,18.7,0.765,1.42,20032.6,8436.09
+F0080,2026-11-26,BLK-D,Block D,D-304,3,MTR-D0304,T3,Medium,Supply 15.7 C is too warm for chilled water while water flows.,5,2026-11-22,15.7,17.2,0.722,1.26,16534.9,5742.39
+F0081,2026-11-26,BLK-D,Block D,D-403,4,MTR-D0403,T3,Medium,Supply 18.4 C is too warm for chilled water while water flows.,5,2026-11-22,18.4,19.7,1.522,2.3,26004.1,10341.74
+F0082,2026-11-26,BLK-D,Block D,D-404,4,MTR-D0404,T3,Medium,Supply 18.0 C is too warm for chilled water while water flows.,4,2026-11-23,18.0,19.3,0.872,1.32,7286.0,2672.28
+F0083,2026-11-26,BLK-D,Block D,D-405,4,MTR-D0405,T3,Medium,Supply 17.5 C is too warm for chilled water while water flows.,4,2026-11-23,17.5,18.9,1.356,2.21,21097.8,8893.96
+F0084,2026-11-26,BLK-D,Block D,D-409,4,MTR-D0409,T3,Medium,Supply 17.8 C is too warm for chilled water while water flows.,4,2026-11-23,17.8,19.1,1.806,2.73,20617.5,8796.7
+F0085,2026-11-26,BLK-D,Block D,D-506,5,MTR-D0506,T3,Medium,Supply 17.0 C is too warm for chilled water while water flows.,5,2026-11-22,17.0,18.4,1.276,2.08,19754.6,8040.38
+F0086,2026-11-26,BLK-D,Block D,D-611,6,MTR-D0611,T3,Medium,Supply 16.4 C is too warm for chilled water while water flows.,5,2026-11-22,16.4,17.9,0.695,1.21,5752.0,2238.19
+F0087,2026-11-26,BLK-D,Block D,D-704,7,MTR-D0704,T3,Medium,Supply 18.3 C is too warm for chilled water while water flows.,3,2026-11-24,18.3,19.8,1.178,2.06,19409.8,8015.7
+F0088,2026-11-26,BLK-D,Block D,D-705,7,MTR-D0705,T3,Medium,Supply 17.7 C is too warm for chilled water while water flows.,4,2026-11-23,17.7,19.0,0.771,1.17,28732.3,11404.31
+F0089,2026-11-26,BLK-D,Block D,D-811,8,MTR-D0811,T3,Medium,Supply 15.9 C is too warm for chilled water while water flows.,4,2026-11-23,15.9,17.4,0.741,1.29,9101.0,3580.05
+F0090,2026-11-26,BLK-D,Block D,D-908,9,MTR-D0908,T3,Medium,Supply 17.5 C is too warm for chilled water while water flows.,5,2026-11-22,17.5,19.0,0.688,1.2,11949.2,4582.14
+F0091,2026-11-26,BLK-D,Block D,D-909,9,MTR-D0909,T3,Medium,Supply 17.5 C is too warm for chilled water while water flows.,3,2026-11-24,17.5,18.8,0.532,0.8,29475.9,10950.6
+F0092,2026-11-26,BLK-D,Block D,D-910,9,MTR-D0910,T3,Medium,Supply 17.2 C is too warm for chilled water while water flows.,4,2026-11-23,17.2,18.5,0.798,1.21,18105.9,7924.01
+F0093,2026-11-26,BLK-D,Block D,D-204,2,MTR-D0204,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,6,2026-11-21,7.4,7.6,0.269,0.0,26109.8,9811.62
+F0094,2026-11-26,BLK-D,Block D,D-102,1,MTR-D0102,U1,Medium,"130.5 kWh used since the last reading, 4.5 x the usual 29.0 kWh.",1,2026-11-26,8.3,10.9,0.494,1.5,13026.5,4678.6
+F0095,2026-11-26,BLK-D,Block D,D-708,7,MTR-D0708,U1,Medium,"128.4 kWh used since the last reading, 4.5 x the usual 28.7 kWh.",1,2026-11-26,8.3,10.3,0.882,2.04,18971.9,7906.6
+F0096,2026-11-26,BLK-E,Block E,E-406,4,MTR-E0406,R1,High,"Running total went backwards from 5,241.3 to -12.4 kWh.",1,2026-11-26,7.1,9.1,1.108,2.57,-12.4,2141.27
+F0097,2026-11-26,BLK-E,Block E,E-406,4,MTR-E0406,R3,High,Negative running total: -12.4 kWh.,1,2026-11-26,7.1,9.1,1.108,2.57,-12.4,2141.27
+F0098,2026-11-26,BLK-E,Block E,E-603,6,MTR-E0603,E4,Medium,19.89 kWh per m3 of water over the last 7 readings (typically 2.3).,7,2026-11-20,6.9,14.9,1.328,12.36,28712.8,9000.57
+F0099,2026-11-26,BLK-E,Block E,E-405,4,MTR-E0405,T1,High,"Temperature outside 4-40 C: supply 7.4 C, return 120.0 C.",2,2026-11-25,7.4,120.0,0.769,0.0,26662.3,10738.37
+F0100,2026-11-26,BLK-E,Block E,E-606,6,MTR-E0606,F2,Low,Water flowing on the last 3 readings with no temperature difference: the valve is not closing.,3,2026-11-24,7.2,7.3,0.483,0.0,18043.3,7449.37
+F0101,2026-11-26,BLK-E,Block E,E-302,3,MTR-E0302,U2,High,All six values identical to the last 5 readings: the meter may not have been read fresh.,3,2026-11-24,8.4,10.7,0.733,2.01,30249.4,12616.46
+F0102,2026-11-26,BLK-E,Block E,E-303,3,MTR-E0303,U2,High,All six values identical to the last 5 readings: the meter may not have been read fresh.,3,2026-11-24,7.0,9.5,0.61,1.76,4506.0,1554.01
+F0103,2026-11-26,BLK-E,Block E,E-304,3,MTR-E0304,U2,High,All six values identical to the last 5 readings: the meter may not have been read fresh.,3,2026-11-24,7.8,10.0,1.124,2.84,25000.8,10265.66
+F0104,2026-11-26,BLK-E,Block E,E-305,3,MTR-E0305,U2,High,All six values identical to the last 5 readings: the meter may not have been read fresh.,3,2026-11-24,7.6,9.5,1.102,2.44,14086.9,5785.43
+F0105,2026-11-26,BLK-E,Block E,E-306,3,MTR-E0306,U2,High,All six values identical to the last 5 readings: the meter may not have been read fresh.,3,2026-11-24,7.8,10.3,0.949,2.68,30344.5,11056.72
+F0106,2026-11-26,BLK-E,Block E,E-307,3,MTR-E0307,U2,High,All six values identical to the last 5 readings: the meter may not have been read fresh.,3,2026-11-24,7.5,9.7,1.14,2.84,6468.2,2326.02
+F0107,2026-11-26,BLK-E,Block E,E-308,3,MTR-E0308,U2,High,All six values identical to the last 5 readings: the meter may not have been read fresh.,3,2026-11-24,8.1,10.2,0.991,2.43,27851.3,12285.46
+F0108,2026-11-26,BLK-E,Block E,E-309,3,MTR-E0309,U2,High,All six values identical to the last 5 readings: the meter may not have been read fresh.,3,2026-11-24,8.6,11.0,0.927,2.57,23137.4,9260.95
+F0109,2026-11-26,BLK-E,Block E,E-310,3,MTR-E0310,U2,High,All six values identical to the last 5 readings: the meter may not have been read fresh.,3,2026-11-24,7.9,9.8,1.094,2.45,23315.0,10413.4
+F0110,2026-11-26,BLK-E,Block E,E-311,3,MTR-E0311,U2,High,All six values identical to the last 5 readings: the meter may not have been read fresh.,3,2026-11-24,7.2,9.4,0.825,2.05,10557.8,3879.59
+F0111,2026-11-26,BLK-E,Block E,E-401,4,MTR-E0401,U2,High,All six values identical to the last 5 readings: the meter may not have been read fresh.,3,2026-11-24,8.4,10.5,0.571,1.4,29109.1,11286.78
+F0112,2026-11-26,BLK-E,Block E,E-402,4,MTR-E0402,U2,High,All six values identical to the last 5 readings: the meter may not have been read fresh.,3,2026-11-24,7.1,9.2,0.994,2.48,30004.0,12420.22
+F0113,2026-11-26,BLK-E,Block E,E-605,6,MTR-E0605,U2,High,All six values identical to the last 7 readings: the meter may not have been read fresh.,5,2026-11-22,8.2,10.5,1.198,3.22,24453.0,9969.19

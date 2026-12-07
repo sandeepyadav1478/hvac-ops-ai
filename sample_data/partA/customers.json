@@ -1,0 +1,171 @@
+{
+  "_note": "SYNTHETIC. Names, numbers and places are invented; any resemblance to real businesses is accidental. Phone numbers are fake.",
+  "customers": [
+    {
+      "customer_id": "C-1001",
+      "name": "Harbourview Dental Clinic",
+      "language_preference": "en",
+      "contacts": [
+        {
+          "name": "Dr. Sara Haddad",
+          "phone": "+971500000101",
+          "role": "Owner",
+          "authorised": true
+        }
+      ],
+      "sites": [
+        {
+          "site_id": "S-101",
+          "name": "Harbourview Dental Clinic",
+          "area": "JLT, Dubai",
+          "access_notes": "Reception open 09:00-19:00 Mon-Sat"
+        }
+      ],
+      "contract_id": "AMC-8x5"
+    },
+    {
+      "customer_id": "C-1002",
+      "name": "Sandstone Bakery LLC",
+      "language_preference": "ar",
+      "contacts": [
+        {
+          "name": "Mohammed Al Demo",
+          "phone": "+971500000102",
+          "role": "Manager",
+          "authorised": true
+        }
+      ],
+      "sites": [
+        {
+          "site_id": "S-102",
+          "name": "Sandstone Bakery, main shop and kitchen",
+          "area": "Al Quoz, Dubai",
+          "access_notes": "Kitchen entrance at the rear"
+        }
+      ],
+      "contract_id": null
+    },
+    {
+      "customer_id": "C-1003",
+      "name": "Meridian Logistics FZE",
+      "language_preference": "en",
+      "contacts": [
+        {
+          "name": "Ravi Demo",
+          "phone": "+971500000103",
+          "role": "Warehouse supervisor",
+          "authorised": true
+        },
+        {
+          "name": "Anita Demo",
+          "phone": "+971500000113",
+          "role": "Operations manager",
+          "authorised": true
+        }
+      ],
+      "sites": [
+        {
+          "site_id": "S-103",
+          "name": "Meridian Jebel Ali cold-store warehouse",
+          "area": "Jebel Ali, Dubai",
+          "access_notes": "Gate pass needed; call security desk"
+        }
+      ],
+      "contract_id": "AMC-24x7"
+    },
+    {
+      "customer_id": "C-1005",
+      "name": "Lotus Textile Factory",
+      "language_preference": "ur",
+      "contacts": [
+        {
+          "name": "Imran Demo",
+          "phone": "+971500000105",
+          "role": "Plant engineer",
+          "authorised": true
+        }
+      ],
+      "sites": [
+        {
+          "site_id": "S-105",
+          "name": "Lotus Textile Factory, compressor room",
+          "area": "Dubai Investments Park",
+          "access_notes": "Compressor room is behind weaving hall B"
+        }
+      ],
+      "contract_id": "AMC-8x5"
+    },
+    {
+      "customer_id": "C-1006",
+      "name": "Orchid Tower Facilities Management",
+      "language_preference": "en",
+      "contacts": [
+        {
+          "name": "Peter Demo",
+          "phone": "+971500000106",
+          "role": "Chief engineer",
+          "authorised": true
+        }
+      ],
+      "sites": [
+        {
+          "site_id": "S-106",
+          "name": "Orchid Tower plant room (roof) and AHU rooms",
+          "area": "Business Bay, Dubai",
+          "access_notes": "Permit to work needed for roof"
+        }
+      ],
+      "contract_id": "AMC-24x7"
+    },
+    {
+      "customer_id": "C-1007",
+      "name": "Skyline Fitness Club",
+      "language_preference": "en",
+      "contacts": [
+        {
+          "name": "Maria Demo",
+          "phone": "+971500000107",
+          "role": "Club manager",
+          "authorised": true
+        },
+        {
+          "name": "Khalid Demo",
+          "phone": "+971500000117",
+          "role": "Duty manager",
+          "authorised": true
+        }
+      ],
+      "sites": [
+        {
+          "site_id": "S-107",
+          "name": "Skyline Fitness Club, gym floor and studios",
+          "area": "Dubai Marina",
+          "access_notes": "Open 05:00-23:00 daily"
+        }
+      ],
+      "contract_id": "AMC-8x5"
+    },
+    {
+      "customer_id": "C-1008",
+      "name": "Blue Dune Cold Storage",
+      "language_preference": "hi",
+      "contacts": [
+        {
+          "name": "Suresh Demo",
+          "phone": "+971500000108",
+          "role": "Site in-charge",
+          "authorised": true
+        }
+      ],
+      "sites": [
+        {
+          "site_id": "S-108",
+          "name": "Blue Dune cold storage, chambers 1-3",
+          "area": "Ras Al Khor, Dubai",
+          "access_notes": ""
+        }
+      ],
+      "contract_id": null
+    }
+  ]
+}

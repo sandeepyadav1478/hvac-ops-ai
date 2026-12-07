@@ -1,0 +1,6 @@
+building_id,building_name,floors,meters_checked,clean,problem_meters,high,medium,low
+BLK-A,Block A,14,180,159,21,13,7,1
+BLK-B,Block B,12,150,136,14,10,3,1
+BLK-C,Block C,16,210,194,16,6,4,6
+BLK-D,Block D,10,120,95,25,1,23,1
+BLK-E,Block E,8,90,73,17,15,1,1

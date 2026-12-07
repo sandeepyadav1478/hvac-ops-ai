@@ -1,0 +1,176 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CHS service ticket (English, for the technician team)",
+  "type": "object",
+  "required": [
+    "customer_verified",
+    "contact_phone",
+    "customer_language",
+    "issue_summary_en",
+    "urgency_suggested",
+    "status",
+    "dispatcher_confirmation_required",
+    "missing_info"
+  ],
+  "properties": {
+    "customer_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "customer_verified": {
+      "type": "boolean",
+      "description": "true only if the sending phone number matches an authorised contact in customers.json"
+    },
+    "contact_name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "contact_phone": {
+      "type": "string"
+    },
+    "site_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "machine_serial": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "machine_match": {
+      "type": "string",
+      "enum": [
+        "confirmed_by_customer",
+        "matched_from_photo",
+        "inferred_needs_confirmation",
+        "unknown"
+      ]
+    },
+    "machine_type": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "issue_summary_en": {
+      "type": "string",
+      "description": "2-3 plain sentences a technician can act on"
+    },
+    "symptoms": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "error_codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "urgency_suggested": {
+      "type": "string",
+      "enum": [
+        "P1",
+        "P2",
+        "P3",
+        "P4"
+      ]
+    },
+    "urgency_reason": {
+      "type": "string"
+    },
+    "safety_concern": {
+      "type": "boolean"
+    },
+    "customer_language": {
+      "type": "string",
+      "description": "ISO code of the language the customer actually wrote/spoke in"
+    },
+    "customer_requested_time": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "What the customer asked for, verbatim. Never a confirmed time."
+    },
+    "contract_level_on_record": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "From machines.json. For the dispatcher only; never quoted to the customer as a commitment."
+    },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "voice",
+              "image"
+            ]
+          },
+          "file": {
+            "type": "string"
+          },
+          "description_en": {
+            "type": "string"
+          },
+          "transcript_original": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transcript_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "original_messages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "missing_info": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "duplicate_of": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending_dispatcher_review",
+        "needs_info",
+        "escalated_to_human_now"
+      ]
+    },
+    "dispatcher_confirmation_required": {
+      "const": true
+    },
+    "notes_for_dispatcher": {
+      "type": "string"
+    }
+  }
+}

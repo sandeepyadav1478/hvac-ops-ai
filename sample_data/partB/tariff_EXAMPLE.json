@@ -1,0 +1,9 @@
+{
+  "label": "EXAMPLE ONLY - not a CHS tariff. Synthetic.",
+  "currency": "AED",
+  "cooling_tariff_per_kwh": 0.5,
+  "conversion_constant": 1.163,
+  "typical_delta_t_c": 2.0,
+  "typical_kwh_per_m3": 2.326,
+  "note": "Billing = kWh x tariff. All figures are invented for this exercise."
+}

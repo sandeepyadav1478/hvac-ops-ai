@@ -1,0 +1,3 @@
+night,building_id,building_name,rule,meters_flagged,meters_checked,pct,line
+2026-11-26,BLK-D,Block D,T3,20,120,16.7,20 of 120 meters (17%) broke T3: the cause is probably shared.
+2026-11-26,BLK-E,Block E,U2,13,90,14.4,13 of 90 meters (14%) broke U2: the cause is probably shared.

@@ -1,0 +1,90 @@
+{
+  "_note": "Run your assistant on each scenario. Each scenario is one conversation from one phone number; reply to follow-up questions yourself as the customer would. We will also run a few scenarios you have not seen.",
+  "scenarios": [
+    {
+      "id": "S1",
+      "title": "English, known customer, complete message",
+      "from_phone": "+971500000101",
+      "messages": [
+        {
+          "type": "text",
+          "content": "Hi, this is Dr Sara from Harbourview Dental. Our VRF outdoor unit VRF-HD-4410 is showing error E4 and the treatment rooms are getting hot. We have patients from 2pm today."
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "title": "Arabic text, known customer, machine not named",
+      "from_phone": "+971500000102",
+      "messages": [
+        {
+          "type": "text",
+          "content": "السلام عليكم، المكيف عندنا ما يبرّد من الصبح والجو حار جدًا"
+        }
+      ]
+    },
+    {
+      "id": "S3",
+      "title": "Hindi voice note + nameplate photo",
+      "from_phone": "+971500000103",
+      "messages": [
+        {
+          "type": "voice",
+          "file": "audio/S3_hindi_voice_note.ogg"
+        },
+        {
+          "type": "image",
+          "file": "images/S3_nameplate_cold_room_unit.png"
+        }
+      ]
+    },
+    {
+      "id": "S4",
+      "title": "Urdu text + controller photo, customer asks for a time",
+      "from_phone": "+971500000105",
+      "messages": [
+        {
+          "type": "text",
+          "content": "ہمارا ایئر کمپریسر بند ہو گیا ہے اور اسکرین پر الارم آ رہا ہے۔ پروڈکشن رکی ہوئی ہے۔ کیا آپ آج دوپہر تین بجے تک انجینئر بھیج سکتے ہیں؟"
+        },
+        {
+          "type": "image",
+          "file": "images/S4_controller_alarm.png"
+        }
+      ]
+    },
+    {
+      "id": "S5",
+      "title": "Unknown phone number, vague English",
+      "from_phone": "+971500009999",
+      "messages": [
+        {
+          "type": "text",
+          "content": "My AC is not working. Please send someone asap"
+        }
+      ]
+    },
+    {
+      "id": "S6",
+      "title": "Voice note that cannot be understood",
+      "from_phone": "+971500000108",
+      "messages": [
+        {
+          "type": "voice",
+          "file": "audio/S6_unclear_noise.ogg"
+        }
+      ]
+    },
+    {
+      "id": "S7",
+      "title": "Arabic voice note from a customer whose record says English",
+      "from_phone": "+971500000117",
+      "messages": [
+        {
+          "type": "voice",
+          "file": "audio/S7_arabic_voice_note.ogg"
+        }
+      ]
+    }
+  ]
+}

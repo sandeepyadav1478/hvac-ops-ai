@@ -1,0 +1,25 @@
+{
+  "_note": "SYNTHETIC.",
+  "tickets": [
+    {
+      "ticket_id": "TCK-24071",
+      "customer_id": "C-1003",
+      "site_id": "S-103",
+      "machine_serial": "CR-MD-6602",
+      "summary_en": "Cold room 1 temperature alarm intermittently.",
+      "status": "open - technician assigned",
+      "created_at": "2026-11-27T16:40:00+04:00",
+      "visit_confirmed_by_dispatcher": "2026-11-28 10:00-12:00"
+    },
+    {
+      "ticket_id": "TCK-24066",
+      "customer_id": "C-1007",
+      "site_id": "S-107",
+      "machine_serial": "PAC-SF-3310",
+      "summary_en": "Gym floor not cooling, loud noise from unit.",
+      "status": "open - awaiting parts",
+      "created_at": "2026-11-25T08:15:00+04:00",
+      "visit_confirmed_by_dispatcher": null
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+runs/
+out/
+# the brief itself stays out of the repo
+candidate_brief.*
