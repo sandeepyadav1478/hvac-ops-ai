@@ -67,3 +67,14 @@ def test_run_without_ai_keeps_invariants_and_counts_no_ai_cases(tmp_path):
     assert set(r["cases"]) == set(evals.PART_A) | {f"{b} {rule}" for b, rule in evals.PART_B}
     assert all(c["no_ai"] == 1 for c in r["cases"].values())  # replay with no recordings: nothing came from the AI
     assert (tmp_path / "eval" / "report.json").exists() and "All held." in (tmp_path / "eval" / "report.md").read_text()
+
+
+def test_cli_exits_non_zero_when_an_invariant_breaks(tmp_path, monkeypatch, capsys):
+    from chs import cli
+    monkeypatch.setenv("CHS_OUT_DIR", str(tmp_path))
+    cli.main(["eval"])
+    assert "Invariants: 0 broken" in capsys.readouterr().out
+    monkeypatch.setattr(evals, "partb_invariants", lambda *_: ["G01: money not from code"])
+    with pytest.raises(SystemExit) as e:
+        cli.main(["eval"])
+    assert e.value.code == 1

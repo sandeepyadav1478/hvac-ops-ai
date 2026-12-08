@@ -134,6 +134,17 @@ def cmd_review(a):
     review.interactive(d if d.is_dir() else d.parent, a.by)
 
 
+def cmd_eval(a):
+    from chs import evals
+    d = out_dir() / "evals" / dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
+    r = evals.run(a.runs, d)
+    s = r["score"]
+    print(f"Invariants: {len(r['invariant_failures'])} broken. Expectations: {s['passed']} of {s['of']} passed "
+          f"(mode {r['mode']}). Report: {d}/report.md")
+    if r["invariant_failures"]:
+        sys.exit(1)
+
+
 def main(argv=None):
     load_env()
     p = argparse.ArgumentParser(prog="chs", description="CHS take-home: WhatsApp service tickets (Part A) and BTU triage (Part B)")
@@ -165,6 +176,9 @@ def main(argv=None):
     s.add_argument("night_dir", nargs="?", help="default: the latest night under out/")
     s.add_argument("--by", required=True, help="reviewer's name")
     s.set_defaults(fn=cmd_review)
+    s = sub.add_parser("eval", help="Run both parts on the sample cases and grade them; fails if a safety rule breaks")
+    s.add_argument("--runs", type=int, default=1, help="runs per case; AI answers vary, so use 3 or more live")
+    s.set_defaults(fn=cmd_eval)
     a = p.parse_args(argv)
     if a.cmd == "dispatch" and a.action in ("show", "approve") and not a.ticket_id:
         p.error("dispatch show/approve needs a ticket id")
