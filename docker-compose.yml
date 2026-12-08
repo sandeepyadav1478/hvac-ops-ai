@@ -7,6 +7,8 @@ x-app: &app
     - {path: .env, required: false}
   environment:
     LLM_MODE: ${LLM_MODE:-replay}            # replay: no paid calls. Set LLM_MODE=live to use the keys
+    # Demo sign-ins (name:role:token), published in this repo: set your own CHS_API_TOKENS in .env
+    CHS_API_TOKENS: ${CHS_API_TOKENS:-ops:admin:demo-admin-token,asha:dispatcher:demo-dispatcher-token,ravi:reviewer:demo-reviewer-token,whatsapp:channel:demo-channel-token}
   volumes:
     - data:/data
     - ./sample_data:/app/sample_data:ro      # drop a new night's folder here, then POST /ingest
@@ -21,7 +23,7 @@ services:
     depends_on:
       ingest: {condition: service_completed_successfully}
     ports:
-      - "127.0.0.1:8000:8000"                # localhost only: the API has no login
+      - "127.0.0.1:8000:8000"                # localhost only, while the demo tokens are in use
     restart: unless-stopped
 
 volumes:

@@ -3,8 +3,7 @@
 Run: uvicorn chs.api:app (the Docker image does this). Docs at /docs.
 Paths in requests (data folders, voice and image files) must sit under $CHS_DATA_ROOT
 (default sample_data/), so a caller cannot make the service read other files.
-shortcut: no authentication; the service binds to localhost in docker-compose.yml. Put it behind
-the company's SSO proxy before anyone else can reach it.
+Every endpoint except /health needs a bearer token whose role allows it (chs/auth.py).
 """
 import json
 import os
@@ -12,11 +11,12 @@ import pathlib
 import threading
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Path, Request
+from fastapi import Depends, FastAPI, HTTPException, Path, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, model_validator
 
 from chs import ingest
+from chs.auth import User, require, users
 from chs.cli import _now, load_env, out_dir, triage_night
 from chs.llm import ROOT
 from chs.parta import dispatcher, store
@@ -24,6 +24,7 @@ from chs.parta.assistant import Conversation
 from chs.partb import review
 
 load_env()
+users()  # a malformed CHS_API_TOKENS stops the service at start, not at the first request
 app = FastAPI(title="CHS hvac-ops-ai", description="Part A: WhatsApp tickets and dispatcher approval. "
               "Part B: BTU-meter triage and review.")
 NightId = Annotated[str, Path(pattern=r"^\d{4}-\d{2}-\d{2}$")]
@@ -81,7 +82,7 @@ class Source(BaseModel):
 
 
 @app.post("/ingest")
-def run_ingest(body: Source) -> dict:
+def run_ingest(body: Source, _: User = Depends(require())) -> dict:
     """Check a data folder and store it as one batch (nothing is stored if any check fails).
 
     Args:
@@ -90,6 +91,7 @@ def run_ingest(body: Source) -> dict:
         The batch: batch_id, kind, sha256, counts, ingested_at, new.
     Raises:
         422 with every problem when the folder is rejected; 400 for a path outside the data root.
+        Admins only.
     """
     return ingest.ingest(safe_path(body.source))
 
@@ -131,7 +133,7 @@ def _chat(phone: str, now: str | None) -> tuple[Conversation, threading.Lock]:
 
 
 @app.post("/chat")
-def chat(body: Turn) -> dict:
+def chat(body: Turn, _: User = Depends(require("channel"))) -> dict:
     """One customer turn: the same assistant as `chs chat`. Turns from one phone run one at a time.
 
     Args:
@@ -151,7 +153,7 @@ def chat(body: Turn) -> dict:
 
 
 @app.post("/chat/end")
-def chat_end(body: Phone) -> dict:
+def chat_end(body: Phone, _: User = Depends(require("channel"))) -> dict:
     """The customer stopped replying: queue whatever the chat has so a person follows up.
 
     Args:
@@ -171,7 +173,7 @@ def chat_end(body: Phone) -> dict:
 
 
 @app.get("/dispatch/tickets")
-def tickets() -> list[dict]:
+def tickets(_: User = Depends(require("dispatcher"))) -> list[dict]:
     """The dispatcher's queue, oldest first.
 
     Returns:
@@ -181,7 +183,7 @@ def tickets() -> list[dict]:
 
 
 @app.get("/dispatch/tickets/{ticket_id}")
-def ticket(ticket_id: str) -> dict:
+def ticket(ticket_id: str, _: User = Depends(require("dispatcher"))) -> dict:
     """One queued ticket.
 
     Args:
@@ -199,30 +201,29 @@ def ticket(ticket_id: str) -> dict:
 
 class Approval(BaseModel):
     visit_time: str = Field(description="the booked slot, sent to the customer as written")
-    by: str = Field(description="the dispatcher's name")
     callback_verified: bool = Field(False, description="an unverified sender was phoned back and checked")
 
 
 @app.post("/dispatch/tickets/{ticket_id}/approve")
-def approve(ticket_id: str, body: Approval) -> dict:
+def approve(ticket_id: str, body: Approval, user: User = Depends(require("dispatcher"))) -> dict:
     """Approve a ticket and queue the customer's confirmation (decision and message saved together).
 
     Args:
         ticket_id: the ticket to approve.
-        body: the visit time, the dispatcher's name and the callback flag.
+        body: the visit time and the callback flag. The dispatcher's name comes from their token.
     Returns:
         {"message": the text queued for the customer}.
     Raises:
-        404 no such ticket; 400 blank time or name, or already approved; 403 unverified sender.
+        404 no such ticket; 400 blank time, or already approved; 403 unverified sender.
     """
     try:
-        return {"message": dispatcher.approve(ticket_id, body.visit_time, body.by, body.callback_verified)}
+        return {"message": dispatcher.approve(ticket_id, body.visit_time, user.name, body.callback_verified)}
     except KeyError as e:
         raise HTTPException(404, str(e)) from None
 
 
 @app.get("/dispatch/outbox")
-def outbox() -> list[dict]:
+def outbox(_: User = Depends(require("dispatcher"))) -> list[dict]:
     """Messages the dispatcher has "sent" (the stand-in for the WhatsApp send API).
 
     Returns:
@@ -237,7 +238,7 @@ class Night(BaseModel):
 
 
 @app.post("/triage")
-def run_triage(body: Night) -> dict:
+def run_triage(body: Night, _: User = Depends(require())) -> dict:
     """Triage one night and draft its work orders: the same run as `chs triage`.
 
     Args:
@@ -246,7 +247,7 @@ def run_triage(body: Night) -> dict:
         night, flags, groups, totals (AED), ai (mode, cost, error) and how many drafts the AI and
         the template wrote. The full drafts are at /triage/{night}/work_orders.
     Raises:
-        422 with every problem when the night's files are rejected.
+        422 with every problem when the night's files are rejected. Admins only.
     """
     _, tri, out = triage_night(safe_path(body.source))
     n_ai = sum(w["drafted_by"] == "ai" for w in out["work_orders"])
@@ -262,7 +263,7 @@ def _night(night: str) -> pathlib.Path:
 
 
 @app.get("/triage/{night}/work_orders")
-def work_orders(night: NightId) -> dict:
+def work_orders(night: NightId, _: User = Depends(require("reviewer"))) -> dict:
     """A night's draft work orders and their review state.
 
     Args:
@@ -277,7 +278,6 @@ def work_orders(night: NightId) -> dict:
 
 class Decision(BaseModel):
     decision: Literal["approve", "edit", "reject"]
-    by: str = Field(description="the reviewer's name")
     reason: str = Field("", description="required to reject")
     edits: dict | None = Field(None, description=f"for edit: fields from {sorted(review.EDITABLE)}")
 
@@ -286,18 +286,18 @@ _review_lock = threading.Lock()  # work_orders.json is read, changed and written
 
 
 @app.post("/triage/{night}/work_orders/{wo_id}")
-def decide(night: NightId, wo_id: str, body: Decision) -> dict:
+def decide(night: NightId, wo_id: str, body: Decision, user: User = Depends(require("reviewer"))) -> dict:
     """Approve, edit or reject one draft work order: the same rules as `chs review`. Nothing is sent.
 
     Args:
         night: YYYY-MM-DD.
         wo_id: the work order, e.g. WO-2026-11-26-G01.
-        body: the decision, the reviewer's name, and the reason or edits it needs.
+        body: the decision, and the reason or edits it needs. The reviewer's name comes from their token.
     Returns:
         The updated work order. approved.md is rewritten with every approved order.
     Raises:
         404 no such night or work order; 400 when the decision breaks a review rule
-        (already decided, no name, no reason, a field that cannot be edited).
+        (already decided, no reason, a field that cannot be edited).
     """
     path = _night(night)
     with _review_lock:
@@ -305,7 +305,7 @@ def decide(night: NightId, wo_id: str, body: Decision) -> dict:
         wo = next((w for w in doc["work_orders"] if w["wo_id"] == wo_id), None)
         if wo is None:
             raise HTTPException(404, f"no work order {wo_id} for {night}")
-        review.apply_decision(wo, body.decision, body.by, body.edits, body.reason)
+        review.apply_decision(wo, body.decision, user.name, body.edits, body.reason)
         review.save(path, doc)
         (path.parent / "approved.md").write_text(review.approved_md(doc), encoding="utf-8")
     return wo
