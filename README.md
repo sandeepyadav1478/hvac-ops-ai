@@ -134,7 +134,7 @@ Copy `.env.example` to `.env` and fill in what you have. Every variable is optio
 | `ANTHROPIC_API_KEY` | Claude. You can also sign in with `ant auth login`; then set `LLM_MODE=record`, because `auto` looks only for the key. |
 | `CLAUDE_MODEL` | Default `claude-opus-5-5`. |
 | `OPENAI_API_KEY`, `WHISPER_MODEL` | Whisper for voice notes. |
-| `LLM_MODE` | `auto` (default) records answers when a key is set and replays them when not. Also `live`, `record`, `replay`. |
+| `LLM_MODE` | `auto` (default) records answers when a key is set and replays them when not. Also `live`, `record`, `replay`, and `mock` (scripted answers, see below). |
 | `CHS_RUNS_DIR` | Where the database and Part A's logs go (default `runs/`). |
 | `CHS_OUT_DIR` | Where Part B writes each night (default `out/`). |
 | `CHS_DATA_ROOT` | The only folder HTTP requests may name files in (default `sample_data/`). |
@@ -151,6 +151,20 @@ Every AI call goes through `chs/llm.py`, which saves each answer under `cassette
   - Part A queues a ticket built from the raw messages and sends a safe holding reply.
   - Part B writes template work orders from the rule table.
 - **So the replay mode also demonstrates the failure handling.** To use the live AI on new input, set a key.
+
+## Mock mode (no API key, AI path shown)
+
+`LLM_MODE=mock` swaps Claude and Whisper for scripted answers in `chs/mock.py`, so every command shows the AI path offline:
+
+```bash
+LLM_MODE=mock uv run chs scenarios   # the 7 chats with follow-up questions, tool calls and filled tickets
+LLM_MODE=mock uv run chs triage      # 33 AI-drafted work orders, each through the fact-check
+LLM_MODE=mock uv run chs eval        # every invariant and expectation
+```
+
+- **Part A:** hand-written answers for the 7 sample chats, turn by turn, in each customer's language, with synthetic transcripts for the voice notes. Any other number gets a simple generic answer.
+- **Part B:** the mock calls the read tool that a group's evidence points to (a shared gateway, an install batch, or a meter's readings) and submits a finding that cites it. Code fact-checks it like any model answer.
+- **It is synthetic.** Logs and reports say `mock`; nothing is saved to `cassettes/`, nothing is spent, and a mock eval score checks the pipeline and the graders, not a model.
 
 ## Design choices
 
