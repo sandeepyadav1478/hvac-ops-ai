@@ -9,16 +9,17 @@ Division of labour:
 import base64
 import datetime as dt
 import json
-import os
 import pathlib
 import re
 
 import jsonschema
 
 from chs import llm
-from chs.llm import ROOT, LLMError
+from chs.llm import LLMError
+from chs.parta import store
 from chs.parta.messages import guess_language, msg
 from chs.parta.records import DATA, Records, norm_serial
+from chs.parta.store import runs_dir
 
 DUBAI = dt.timezone(dt.timedelta(hours=4), "Dubai")  # no daylight saving in the UAE
 MAX_QUESTION_ROUNDS = 3  # then log what we have; the dispatcher calls for the rest
@@ -93,10 +94,6 @@ RAW_TIME = re.compile(r"\b\d{1,2}[:.]\d{2}\b|\bAED\b|درهم", re.I)
 SAFETY = re.compile(r"smoke|burn|spark|fire|refrigerant (smell|leak)|gas (smell|leak)|smell of gas|electric shock|water\W+(?:\w+\W+){0,6}(electric|panel|socket|wiring|cable)", re.I)
 
 
-def runs_dir() -> pathlib.Path:
-    return pathlib.Path(os.getenv("CHS_RUNS_DIR", ROOT / "runs"))
-
-
 def resolve_file(f: str) -> pathlib.Path:
     p = pathlib.Path(f)
     return p if p.is_absolute() or p.exists() else DATA / f
@@ -110,19 +107,6 @@ def voice_unclear(w: dict) -> bool:
     nsp = sum(s["no_speech_prob"] for s in segs) / len(segs)
     lp = sum(s["avg_logprob"] for s in segs) / len(segs)
     return nsp > 0.6 or lp < -1.0
-
-
-def load_queue() -> list:
-    p = runs_dir() / "queue.json"
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
-
-
-def save_queue(q: list) -> None:
-    p = runs_dir() / "queue.json"
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(q, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(p)
 
 
 class RunLog:
@@ -458,15 +442,6 @@ class Conversation:
         return t
 
     def _queue(self) -> None:
-        q = load_queue()
-        if not self.ticket_id:
-            self.ticket_id = f"WA-{self.now:%y%m%d}-{len(q) + 1:03d}"
         t = self.ticket()
-        item = next((i for i in q if i["ticket_id"] == self.ticket_id), None)
-        if item:
-            item.update(ticket=t, updated_at=dt.datetime.now(DUBAI).isoformat(timespec="seconds"))
-        else:
-            q.append({"ticket_id": self.ticket_id, "created_at": self.now.isoformat(timespec="seconds"),
-                      "ticket": t, "dispatcher": None})
-        save_queue(q)
+        self.ticket_id = store.save_ticket(self.ticket_id, t, self.now)
         self.log("ticket", ticket_id=self.ticket_id, ticket=t)

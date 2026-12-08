@@ -6,8 +6,8 @@ import jsonschema
 import pytest
 
 from chs import llm
-from chs.parta import assistant, dispatcher
-from chs.parta.assistant import DUBAI, OUT_SCHEMA, Conversation, load_queue
+from chs.parta import dispatcher, store
+from chs.parta.assistant import DUBAI, OUT_SCHEMA, Conversation
 from chs.parta.messages import EMERGENCY_LINE, msg
 from chs.parta.records import Records
 
@@ -108,7 +108,7 @@ def test_ai_down_still_queues_a_ticket(monkeypatch):
     assert conv.ticket_id and t["status"] == "pending_dispatcher_review"
     assert t["machine_serial"] == "VRF-HD-4410"  # found by plain code while the AI is down
     assert "AI unavailable" in t["notes_for_dispatcher"]
-    assert [i["ticket_id"] for i in load_queue()] == [conv.ticket_id]
+    assert [i["ticket_id"] for i in store.tickets()] == [conv.ticket_id]
 
 
 def test_rubbish_ai_output_is_rejected(monkeypatch):
@@ -197,9 +197,35 @@ def test_dispatcher_is_the_only_way_to_confirm_a_time(monkeypatch):
     with pytest.raises(PermissionError):
         dispatcher.approve(stranger.ticket_id, "Tue 1 Dec", "Asha")
     dispatcher.approve(stranger.ticket_id, "Tue 1 Dec", "Asha", callback_verified=True)
-    sent = [json.loads(l) for l in (assistant.runs_dir() / "outbox.jsonl").read_text().splitlines()]
+    sent = store.outbox()
     assert [s["ticket_id"] for s in sent] == [known.ticket_id, stranger.ticket_id]
     assert all(s["sent_by"] == "dispatcher:Asha" for s in sent)
+
+
+def test_a_later_chat_message_does_not_undo_an_approval(monkeypatch):
+    script(monkeypatch, X(), X(symptoms=["not cooling", "noisy"]))
+    conv = Conversation(SARA, now=MONDAY_10)
+    conv.handle(TEXT("AC not cooling"))
+    dispatcher.approve(conv.ticket_id, "Tue 1 Dec 09:00-11:00", "Asha")
+    conv.handle(TEXT("It is also making a noise"))  # saves the ticket again
+    item = dispatcher.find(conv.ticket_id)
+    assert item["dispatcher"]["approved_by"] == "Asha"
+    assert "noisy" in item["ticket"]["symptoms"] and item["updated_at"]
+
+
+def test_an_approval_and_its_message_commit_together_once(monkeypatch):
+    script(monkeypatch, X())
+    conv = Conversation(SARA, now=MONDAY_10)
+    conv.handle(TEXT("AC not cooling"))
+    decision = {"approved_by": "Asha", "visit_time": "Tue", "approved_at": "t", "callback_verified": False}
+    message = {"at": "t", "to": SARA, "sent_by": "dispatcher:Asha", "text": "Tue"}
+    with pytest.raises(KeyError):
+        store.approve(conv.ticket_id, decision, {})  # the message write fails...
+    assert dispatcher.find(conv.ticket_id)["dispatcher"] is None  # ...so the approval rolls back too
+    assert store.approve(conv.ticket_id, decision, message)
+    assert not store.approve(conv.ticket_id, {**decision, "approved_by": "Omar"}, message)  # a second dispatcher loses
+    assert not store.approve("WA-000000-999", decision, message)
+    assert [m["sent_by"] for m in store.outbox()] == ["dispatcher:Asha"]
 
 
 def test_every_run_is_logged(monkeypatch):

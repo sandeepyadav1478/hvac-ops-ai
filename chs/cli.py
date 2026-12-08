@@ -64,9 +64,11 @@ def cmd_chat(a):
 
 
 def cmd_dispatch(a):
-    from chs.parta import dispatcher
+    from chs.parta import dispatcher, store
     if a.action == "list":
         print(dispatcher.table())
+    elif a.action == "outbox":
+        print(json.dumps(store.outbox(), ensure_ascii=False, indent=2))
     elif a.action == "show":
         print(json.dumps(dispatcher.find(a.ticket_id), ensure_ascii=False, indent=2))
     else:
@@ -113,7 +115,7 @@ def main(argv=None):
     s.add_argument("--now", help="pretend time (Dubai)")
     s.set_defaults(fn=cmd_chat)
     s = sub.add_parser("dispatch", help="Part A: dispatcher queue and approval")
-    s.add_argument("action", choices=["list", "show", "approve"])
+    s.add_argument("action", choices=["list", "show", "approve", "outbox"])
     s.add_argument("ticket_id", nargs="?")
     s.add_argument("--time", help="visit time to confirm, e.g. 'Tue 1 Dec, 09:00-11:00'")
     s.add_argument("--by", help="dispatcher's name")
@@ -128,7 +130,7 @@ def main(argv=None):
     s.add_argument("--by", required=True, help="reviewer's name")
     s.set_defaults(fn=cmd_review)
     a = p.parse_args(argv)
-    if a.cmd == "dispatch" and a.action != "list" and not a.ticket_id:
+    if a.cmd == "dispatch" and a.action in ("show", "approve") and not a.ticket_id:
         p.error("dispatch show/approve needs a ticket id")
     try:
         a.fn(a)

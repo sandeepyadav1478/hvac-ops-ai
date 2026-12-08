@@ -24,8 +24,7 @@ uv run chs chat --phone +971500000105     # chat as a customer yourself
 **Outputs, all under `runs/`:**
 
 - `logs/*.jsonl`: one log per conversation (every message, tool call, AI call, guard decision and ticket).
-- `queue.json`: the tickets waiting for the dispatcher.
-- `outbox.jsonl`: the messages the dispatcher "sent".
+- `chs.db` (SQLite): the dispatcher's queue and the outbox of messages the dispatcher "sent". Read them with `chs dispatch list`, `chs dispatch show ID` and `chs dispatch outbox`.
 - `scenarios/S*.json`: each conversation and its final ticket.
 
 ## Run Part B (3 commands)
@@ -51,7 +50,7 @@ Nothing is sent anywhere.
 uv run pytest
 ```
 
-There are 30 tests, which use no network and no keys; the AI is replaced by scripted answers. They cover:
+There are 32 tests, which use no network and no keys; the AI is replaced by scripted answers. They cover:
 
 - **Part A:**
   - unknown numbers never see records;
@@ -65,6 +64,7 @@ There are 30 tests, which use no network and no keys; the AI is replaced by scri
   - out-of-hours behaviour;
   - unclear voice notes;
   - dispatcher-only confirmation;
+  - an approval and its message are saved together, once, and a later chat message cannot undo it;
   - logging.
 - **Part B:**
   - every flag lands in exactly one group;
@@ -177,9 +177,9 @@ Plain code's jobs, all of which can be tested:
 
 - **WhatsApp:**
   - the command line stands in for incoming messages;
-  - `runs/outbox.jsonl` stands in for the send API;
+  - the outbox table in `runs/chs.db` stands in for the send API;
   - voice and image files stand in for downloaded media.
-- **CRM and ticketing:** the JSON files in `sample_data/partA` are the records; `runs/queue.json` is the dispatcher queue.
+- **CRM and ticketing:** the JSON files in `sample_data/partA` are the records; the tickets table in `runs/chs.db` is the dispatcher queue.
 - **Dispatcher and reviewer screens:** these are command-line commands.
 - **Sending work orders:** this is `approved.md`.
 

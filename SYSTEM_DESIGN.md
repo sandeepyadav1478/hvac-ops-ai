@@ -801,9 +801,9 @@ The controls are mapped to the OWASP Top 10 for LLM applications (2025).
 |---|---|---|---|
 | Inbound | command line | webhook service behind a load balancer | the brief scopes out the real API |
 | Order and queue | sequential | SQS FIFO, keyed by `wa_id` | order within a chat, parallel across chats |
-| State | `runs/queue.json` | Postgres | the JSON file has no locking (decision D1) |
+| State | `runs/chs.db` (SQLite, decision D1) | Postgres | the same conditional updates; Postgres adds many writers |
 | Approval | `chs/parta/dispatcher.py` | the existing ticket tool, or Postgres; Temporal later | buy before build |
-| Send | `runs/outbox.jsonl` | outbox table and relay | no lost or double sends |
+| Send | outbox table in `runs/chs.db`, written in the approval's transaction | outbox table and relay | no lost or double sends |
 | Media | local files | S3 with lifecycle rules | the URL expires after 5 minutes; retention |
 | AI | `chs/llm.py`: one wrapper, with record and replay | the same wrapper; worker pool, rate limits, batches for evals | one place for retries, logging and cost |
 | Agent loop | one structured call per turn today | a tool loop in `chs/llm.py`: tiers, budgets, a recording for every step (decision D2) | per-step control and replay |
@@ -878,7 +878,7 @@ Three questions, three tools:
 | Replay | recorded model answers run through today's code | record and replay in `chs/llm.py`; `cassettes/` is still empty | record S1–S7 once. A missing cassette fails the test: CI has no key |
 | Contract | the ticket against `ticket_schema.json`; tool inputs against their schemas; sample webhook payloads | a schema check at run time | webhook samples with D4 |
 | Invariant | every flagged meter in exactly one group; no reply contains a time, price or cover promise | one Part B invariant | run the guard checks over every reply in the eval set |
-| Integration | the approval race; the outbox sends exactly once | none | with D1 (SQLite) |
+| Integration | the approval race; the outbox sends exactly once | two SQLite store tests (D1): approval and message commit together, once; a later chat cannot undo an approval | concurrent writers on Postgres |
 | End to end | S1–S7 through `chs/parta/scenarios.py` on replay | prints the result | assert each scenario's expected fields |
 
 Replay catches code regressions only. A prompt or model change needs a live eval.
@@ -1224,6 +1224,7 @@ None of them is code, except the disclosure line in the first reply.
 - **D1. POC state store.** Replace `runs/queue.json` with SQLite, from the standard library.
   - It gives the conditional approval update and the outbox table in one transaction, the same pattern as Postgres.
   - The JSON file can lose a ticket when a chat and an approval save at the same moment.
+  - Not Postgres in Docker for the POC: the brief scopes out a production database and asks for five commands or fewer. Postgres arrives with D4 or D12, the first work with several writers or search.
 - **D2. Agent runtime:** our own tool loop in `chs/llm.py`, not the SDK tool runner and not Managed Agents (section 4, Agent framework).
 - **D3. Order of work:** Part B investigators first, then the Part A intake loop.
   Part B gains the most (cross-building causes), and its tools are read-only, so it carries the least risk.
