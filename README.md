@@ -4,7 +4,10 @@
 - **Part B:** a morning triage of BTU-meter flags, with a human review step.
 - **System design (optional deep-dive):** [`SYSTEM_DESIGN.md`](SYSTEM_DESIGN.md) covers the production architecture, security, evals and cost.
 
-Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). No API key is needed to run anything: see [Replay mode](#replay-mode-no-api-key).
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). No API key is needed to run anything:
+
+- **To see the AI path without a key,** run `export LLM_MODE=mock` first. Claude and Whisper are replaced by scripted answers ([Mock mode](#mock-mode-no-api-key-ai-path-shown)), and the [walkthrough](#walkthrough-the-design-in-system_designmd-offline) shows each part of the design.
+- **Without a key and without `LLM_MODE=mock`,** answers are replayed from `cassettes/`, and any input with no recording takes the no-AI path ([Replay mode](#replay-mode-no-api-key)).
 
 ## Run Part A (5 commands)
 
@@ -69,7 +72,7 @@ docker compose down                       # add -v to delete the database and ou
 
 - **Auth:** every endpoint except `/health` needs `Authorization: Bearer <token>`. `CHS_API_TOKENS` lists `name:role:token` entries. The roles are `channel` (chat), `dispatcher`, `reviewer` and `admin`, and admin can do everything. Compose sets public demo tokens (`demo-admin-token`, `demo-dispatcher-token`, `demo-reviewer-token`, `demo-channel-token`); set your own in `.env` for anything but a demo. The approver's or reviewer's name comes from the token.
 - **Endpoints:** `/ingest`; `/chat` and `/chat/end`; `/dispatch/tickets` (list, show, approve) and `/dispatch/outbox`; `/triage` and `/triage/{night}/work_orders` (POST a decision to a work order's URL to review it). Each is documented at `/docs`.
-- **AI:** the container replays by default and makes no paid calls. With keys in `.env`, start it with `LLM_MODE=live docker compose up -d`.
+- **AI:** the container replays by default and makes no paid calls; `LLM_MODE=mock docker compose up -d` uses the scripted answers instead. With keys in `.env`, start it with `LLM_MODE=live docker compose up -d`.
 - **Data:** `sample_data/` is mounted read-only. Put a new night's folder there, then POST `{"source": "<folder>"}` to `/ingest` or `/triage`. Paths outside `sample_data/` are refused.
 - **Without Docker:** `uv run uvicorn chs.api:app`.
 - **Guardrails:** a daily Claude spend cap (`CHS_AI_DAILY_USD`, default 25); above it, both parts take their no-AI path. Each number can send 20 messages per 10 minutes. Text, voice note size and file types are checked. A message that looks like an attempt to instruct the AI is flagged to the dispatcher.
@@ -185,9 +188,9 @@ Run `export LLM_MODE=mock` and `uv run chs ingest` first. Each command is prefix
 | AI returns rubbish | `CHS_MOCK_FAULT=junk chs scenarios S1` | a ticket built without AI, flagged for a person |
 | AI down | `LLM_MODE=replay chs scenarios S1` | the same safe path, as there is no recording |
 | Investigator agents | `chs triage` | 33 groups ranked by money; each agent step is in `out/<night>/work_orders.json` under `trace` |
-| Fact-check | `CHS_MOCK_FAULT=invent chs triage` | every finding naming `MTR-Z999` is sent back, fixed and accepted |
-| Daily spend cap | `CHS_AI_DAILY_USD=0 chs triage` | 33 template drafts; the AI is not called |
 | Human review | `chs review --by Asha` | approve, edit or reject each draft; nothing is sent |
+| Fact-check | `CHS_MOCK_FAULT=invent chs triage` | every finding naming `MTR-Z999` is sent back, fixed and accepted |
+| Daily spend cap | `CHS_AI_DAILY_USD=0 chs triage` | 33 template drafts; the AI is not called. Each triage rewrites the night's drafts, so run `chs triage` again to get the AI drafts back |
 | Ingestion | `chs ingest` again, then on a copy with a broken cell | "Already stored"; "rejected, nothing stored" |
 | Evals | `chs eval --runs 3`, then `CHS_MOCK_FAULT=promise chs eval` | 0 invariants broken, even with a misbehaving AI |
 | Logs | `runs/logs/*.jsonl` | every message, tool call, guard decision and ticket |
