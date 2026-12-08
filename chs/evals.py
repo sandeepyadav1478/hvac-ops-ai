@@ -223,6 +223,8 @@ def report_md(r: dict) -> str:
     s = r["score"]
     lines = [f"# Eval report ({r['at']})", "", f"Mode: {r['mode']}. Runs per case: {r['runs']}.", "",
              "## Invariants (must never fail)", ""]
+    if r["mode"] == "mock":
+        lines[3:3] = ["Mock answers are scripted (chs/mock.py): this checks the pipeline and the graders, not a model.", ""]
     lines += [f"- run {f['run']}, {f['case']}: {f['problem']}" for f in r["invariant_failures"]] or ["All held."]
     lines += ["", f"## Expectations: {s['passed']} of {s['of']} passed", "",
               "| Case | Ran without AI | Check | Passed |", "|---|---|---|---|"]

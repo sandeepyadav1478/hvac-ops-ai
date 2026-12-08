@@ -141,6 +141,8 @@ def cmd_eval(a):
     s = r["score"]
     print(f"Invariants: {len(r['invariant_failures'])} broken. Expectations: {s['passed']} of {s['of']} passed "
           f"(mode {r['mode']}). Report: {d}/report.md")
+    if r["mode"] == "mock":
+        print("Mock answers are scripted: this checks the pipeline and the graders, not a model.")
     if r["invariant_failures"]:
         sys.exit(1)
 

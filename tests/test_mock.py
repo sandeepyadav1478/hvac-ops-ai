@@ -17,6 +17,7 @@ def test_mock_runs_the_ai_path_for_both_parts_and_keeps_every_invariant(tmp_path
     assert all(c["no_ai"] == 0 for c in r["cases"].values())  # every case went through the (mock) AI
     assert r["score"]["passed"] == r["score"]["of"]
     assert not (tmp_path / "cassettes").exists() and llm.spend_today() == 0.0
+    assert "not a model" in (tmp_path / "eval" / "report.md").read_text()
 
 
 def test_unknown_voice_note_is_treated_as_unclear(tmp_path):
