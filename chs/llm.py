@@ -5,6 +5,7 @@ Every call goes through a cassette so reviewers can run the project with no API 
   LLM_MODE=live    call the API, save nothing
   LLM_MODE=record  call the API and save the response under cassettes/
   LLM_MODE=replay  never call the API; a missing cassette counts as "AI unavailable"
+  LLM_MODE=mock    scripted synthetic answers from chs/mock.py; no API, no spend, nothing saved
 A cassette is keyed by a hash of the full request, so any change to a prompt or input misses
 the cassette, and the caller falls back to its no-AI path rather than replaying a stale answer.
 A tool loop records each model step; on replay the tools run again on local data.
@@ -112,6 +113,11 @@ def _cassette(kind: str, payload: dict, live) -> tuple[dict, str]:
     key = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:20]
     path = CASSETTES / kind / f"{key}.json"
     m = mode(kind)
+    if m == "mock":
+        from chs import mock
+        out = mock.answer(kind, payload)
+        obs.ai_call(kind, m, "ok")
+        return out, key
     if m == "replay":
         if not path.exists():
             obs.ai_call(kind, m, "replay_miss")
