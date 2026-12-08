@@ -76,16 +76,44 @@ def cmd_dispatch(a):
         print(f"Approved. Sent to customer (outbox):\n{text}")
 
 
-def cmd_triage(a):
+def out_dir() -> pathlib.Path:
+    """Where Part B writes each night's folder: $CHS_OUT_DIR, default out/."""
+    return pathlib.Path(os.getenv("CHS_OUT_DIR", ROOT / "out"))
+
+
+def triage_night(data_dir: str | pathlib.Path, out_root: pathlib.Path | None = None) -> tuple[pathlib.Path, dict, dict]:
+    """Part B for one night: load its ingested data, triage it, draft work orders, write the files.
+
+    Args:
+        data_dir: the night's folder (ingested first if its files are new).
+        out_root: where the night's folder is written (default out_dir()).
+    Returns:
+        (night_dir, triage facts, drafts): night_dir holds triage.json, work_orders.json, summary.md.
+    Raises:
+        IngestError: the night's files fail validation.
+    """
     from chs.partb import investigate, triage, writer
-    data = triage.load(a.data_dir)
+    data = triage.load(data_dir)
     tri = triage.triage(data)
     out = writer.draft(tri, investigate.run(tri, data))
-    d = pathlib.Path(a.out) / tri["night"]
+    d = pathlib.Path(out_root or out_dir()) / tri["night"]
     d.mkdir(parents=True, exist_ok=True)
     (d / "triage.json").write_text(json.dumps(tri, ensure_ascii=False, indent=2), encoding="utf-8")
     (d / "work_orders.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     (d / "summary.md").write_text(writer.summary_md(tri, out), encoding="utf-8")
+    return d, tri, out
+
+
+def cmd_ingest(a):
+    from chs import ingest
+    for s in a.sources:
+        b = ingest.ingest(s)
+        print(f"{'Stored' if b['new'] else 'Already stored'}: batch {b['batch_id']}, {b['kind']}, {s} "
+              f"(sha256 {b['sha256'][:12]}): " + ", ".join(f"{k} {n}" for k, n in b["counts"].items()))
+
+
+def cmd_triage(a):
+    d, tri, out = triage_night(a.data_dir, pathlib.Path(a.out))
     t, ai = tri["totals"], out["ai"]
     n_ai = sum(w["drafted_by"] == "ai" for w in out["work_orders"])
     print(f"Night {tri['night']}: {tri['flags']} flags, {tri['meters']} meters, {len(tri['groups'])} groups.")
@@ -97,7 +125,7 @@ def cmd_triage(a):
 
 def cmd_review(a):
     from chs.partb import review
-    d = pathlib.Path(a.night_dir) if a.night_dir else max((ROOT / "out").glob("*/work_orders.json"), default=None)
+    d = pathlib.Path(a.night_dir) if a.night_dir else max(out_dir().glob("*/work_orders.json"), default=None)
     if d is None:
         sys.exit("No triage output found. Run: chs triage")
     review.interactive(d if d.is_dir() else d.parent, a.by)
@@ -107,6 +135,10 @@ def main(argv=None):
     load_env()
     p = argparse.ArgumentParser(prog="chs", description="CHS take-home: WhatsApp service tickets (Part A) and BTU triage (Part B)")
     sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("ingest", help="Check data folders and store them (the app reads stored data)")
+    s.add_argument("sources", nargs="*", default=[str(ROOT / "sample_data" / "partA"), str(ROOT / "sample_data" / "partB")],
+                   help="Part A or Part B data folders (default: both sample folders)")
+    s.set_defaults(fn=cmd_ingest)
     s = sub.add_parser("scenarios", help="Part A: run the sample conversations end to end")
     s.add_argument("ids", nargs="*", help="e.g. S1 S4 (default: all)")
     s.add_argument("--now", help="pretend time, e.g. 2026-11-28T22:00 (Dubai)")
@@ -124,10 +156,10 @@ def main(argv=None):
     s.set_defaults(fn=cmd_dispatch)
     s = sub.add_parser("triage", help="Part B: group a night's meter flags and draft work orders")
     s.add_argument("data_dir", nargs="?", default=str(ROOT / "sample_data" / "partB"))
-    s.add_argument("--out", default=str(ROOT / "out"))
+    s.add_argument("--out", default=str(out_dir()))
     s.set_defaults(fn=cmd_triage)
     s = sub.add_parser("review", help="Part B: approve, edit or reject the draft work orders")
-    s.add_argument("night_dir", nargs="?", help="default: latest under out/")
+    s.add_argument("night_dir", nargs="?", help="default: the latest night under out/")
     s.add_argument("--by", required=True, help="reviewer's name")
     s.set_defaults(fn=cmd_review)
     a = p.parse_args(argv)
