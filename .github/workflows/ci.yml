@@ -42,3 +42,25 @@ jobs:
         run: |
           uv run chs triage
           echo q | uv run chs review --by ci
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      LLM_MODE: replay
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, ingest, start the API (fails if ingestion or the health check fails)
+        run: docker compose up -d --build --wait
+      - name: Both parts over HTTP
+        run: |
+          curl -sf localhost:8000/health
+          curl -sf -X POST localhost:8000/triage -H 'content-type: application/json' -d '{}'
+          curl -sf -X POST localhost:8000/chat -H 'content-type: application/json' \
+            -d '{"phone":"+971500000101","now":"2026-11-30T10:00","messages":[{"type":"text","content":"AC not cooling"}]}'
+          curl -sf localhost:8000/dispatch/tickets
+      - name: Logs
+        if: always()
+        run: docker compose logs
+      - run: docker compose down -v
+        if: always()
