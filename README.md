@@ -50,7 +50,7 @@ Nothing is sent anywhere.
 uv run pytest
 ```
 
-There are 40 tests, which use no network and no keys; the AI is replaced by scripted answers. They cover:
+There are 42 tests, which use no network and no keys; the AI is replaced by scripted answers. They cover:
 
 - **Part A:**
   - unknown numbers never see records;
@@ -71,11 +71,14 @@ There are 40 tests, which use no network and no keys; the AI is replaced by scri
   - the three shared-cause groups are found;
   - money direction and arithmetic;
   - the fact-check rejects invented meters, numbers, gateways and evidence;
+  - an investigator reads, has a bad finding sent back, then has its checked finding used;
+  - the read tools' facts come from code;
+  - the group and cost caps;
   - the urgency floor;
   - the AI-down path;
   - review decisions;
   - a different night's file.
-- **The tool loop in `chs/llm.py`** (for the coming agents):
+- **The tool loop in `chs/llm.py`** (used by the Part B investigators):
   - tools run only on schema-valid input; errors go back to the model;
   - a refused or cut-off answer never runs its tools;
   - tool-call, token and time budgets;
@@ -171,12 +174,18 @@ Plain code's jobs, all of which can be tested:
   - Results are split into under-billing, over-billing and bills to hold.
   - Each result carries a confidence and a note on whether it can be recovered.
   - F2 and T3 do not change the bill and are not priced.
-- **One Claude call** suggests cause, confidence (or `cannot_tell`), owner, urgency and wording for all groups.
+- **One investigator per group** (`chs/partb/investigate.py`), 4 at a time, largest money first:
+  - It starts from the group's facts and may read more with read-only tools: a meter's nightly readings, and the flagged meters on nearby floors, on the same gateway or from the same install batch.
+  - Code works out every tool result, and each one becomes an evidence item the finding can cite.
+  - It ends with one finding: cause, confidence (or `cannot_tell`), owner, urgency and the work order's wording.
+  - It runs on Haiku 5.5. A group Haiku fails goes to Sonnet 5.5, then to the template.
 - **The fact-check:**
-  - An AI draft is thrown away and replaced by a template if it mentions a meter, unit, gateway, rule code or number that is not in that group's facts.
+  - A finding is not accepted if it mentions a meter, unit, gateway, rule code or number that is not in the group's facts or the investigator's tool results.
   - The same applies if it cites evidence that does not exist, or claims a cause with no evidence.
+  - A rejected finding goes back to the investigator with the reasons, to fix within its budget. A group that still fails gets the template.
   - The AI never supplies money; urgency has a floor set by code.
-- **Cost:** the prompt is about 60k characters (about 18k input tokens). `max_tokens` is capped at 32k, so even the worst case on Opus 5.5 is about USD 0.72, and a typical run is about USD 0.31 (see the write-up).
+- **Limits:** each loop has at most 8 tool calls, 40k tokens and 120 seconds. A run investigates at most 40 groups and stops starting new ones at an estimated USD 0.60; the rest get templates.
+- **Cost (estimate):** about 24k input tokens per investigation, about USD 0.19 for all 33 groups on Haiku. Not yet measured: the cassettes are not recorded.
 
 ## What is mocked
 
@@ -198,8 +207,8 @@ Plain code's jobs, all of which can be tested:
 - **Desk hours** are a fixed UTC+4 timetable, with no public holidays.
 - **The assistant is not the CRM.** It reads the sample JSON files and does not write tickets back to a real system.
 - **Voice "unclear" thresholds** are Whisper heuristics (no-speech probability and average log-probability), not tuned on real voice notes.
-- **Part B grouping** uses building + rule. A cause that spans buildings (one installer, one firmware) shows up as several groups; the evidence line "flagged in N buildings" hints at it.
-- **The Part B fact-check is strict.** It can reject a correct AI draft (for example one that mentions a number not in the facts); that group then falls back to the template, which is safe but less useful.
+- **Part B grouping** uses building + rule. A cause that spans buildings (one installer, one firmware) shows up as several groups. The investigators' gateway and install-batch tools look across buildings, but nothing merges the groups yet.
+- **The Part B fact-check is strict.** It can reject a correct finding (for example one that mentions a number not in the facts). The investigator can resubmit, but a group that keeps failing falls back to the template, which is safe but less useful.
 - **Part B money is an estimate.**
   - It rests on the meter's own history or the tariff typical.
   - Totals are extrapolated beyond the 14-night window when the fault is older, and are marked as such.

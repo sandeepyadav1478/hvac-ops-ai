@@ -77,9 +77,10 @@ def cmd_dispatch(a):
 
 
 def cmd_triage(a):
-    from chs.partb import triage, writer
-    tri = triage.triage(triage.load(a.data_dir))
-    out = writer.draft(tri)
+    from chs.partb import investigate, triage, writer
+    data = triage.load(a.data_dir)
+    tri = triage.triage(data)
+    out = writer.draft(tri, investigate.run(tri, data))
     d = pathlib.Path(a.out) / tri["night"]
     d.mkdir(parents=True, exist_ok=True)
     (d / "triage.json").write_text(json.dumps(tri, ensure_ascii=False, indent=2), encoding="utf-8")

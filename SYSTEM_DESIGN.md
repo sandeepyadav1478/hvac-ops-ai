@@ -116,6 +116,10 @@ flowchart LR
   - Haiku 5.5 on all 33 groups: about $0.19.
   - Sonnet 5.5 on the 3 hardest groups: about $0.26.
   - A hard cap in code of $0.60 a run; any group left over gets a template. That is within the brief's "well under USD 1".
+- **Built in the POC (D3):** the facts layer, the fan-out, the caps, `readings`, `gateway_meters`, `install_batch` and `flagged_nearby` (for `floor_neighbours`), and `submit_finding` checked by code.
+  - Not built: `meter_info` (the facts already carry it), `building_callouts` (no data), `money` (the AI never handles money), the cross-group agent and the writer.
+  - The finding carries the work order's wording, so there is no writer call.
+  - Sonnet 5.5 runs only for a group Haiku failed, not for the 3 hardest.
 
 ### Agent framework
 
@@ -334,7 +338,7 @@ A vendor change touches one file and needs one eval run. The eval on real chats 
 
 ### Model for each task
 
-The POC runs Opus 5.5 everywhere (`CLAUDE_MODEL`). This table is the production target, to be confirmed by evals.
+The POC runs Opus 5.5 (`CLAUDE_MODEL`) everywhere except the Part B investigators, which use this table's Haiku-then-Sonnet setting so the $0.60 cap covers every group. This table is the production target, to be confirmed by evals.
 
 | Task | Model | Why | $ per M tokens (in / out) |
 |---|---|---|---|
@@ -367,7 +371,7 @@ The five effort levels are `low`, `medium`, `high`, `xhigh` and `max`. Stream an
 **What this means for us:**
 
 - **Capacity is not the limit.** Our largest prompt is about 24k tokens (a Part B investigator loop).
-  A Part A turn is about 4k and the POC's Part B call about 18k. All are far below 1M and below Haiku's 100K price step.
+  A Part A turn is about 4k, and an investigator's first step about 2–3k (5–9k characters on the sample night). All are far below 1M and below Haiku's 100K price step.
   A guard in `chs/llm.py` will refuse a Haiku prompt over 90k tokens and split the work instead.
   - **We do not need 1M.** It is the models' ceiling, not a requirement, and it played no part in choosing them.
     - **The temptation it creates:** paste all the raw readings in. The sample has 93 meters and 14 nights in 73 KB.
@@ -386,7 +390,7 @@ The five effort levels are `low`, `medium`, `high`, `xhigh` and `max`. Stream an
   - **Why not one cap of 64K for everything:**
     - We pay only for tokens generated, and `max_tokens` does not count against the output rate limit. So a high cap costs nothing on a normal call.
     - It raises the worst case: a call that thinks or writes all the way to the cap.
-      - At 64K, the POC's Part B call could cost $1.35, which breaks the brief's "well under USD 1". It stays under $1 only up to about 46K, and the 32K cap keeps it at $0.71.
+      - At 64K, one Opus call drafting all 33 groups (the POC before D3) could cost $1.35, which breaks the brief's "well under USD 1". It stays under $1 only up to about 46K, and its 32K cap kept it at $0.71.
       - One Opus call in Part A could cost $1.29, against $0.17 at 8K.
       - One Sonnet investigator call could cost $0.66, more than the whole $0.60 run cap.
       - On Haiku, 64K costs only about $0.03, but the latency is the problem: the timeouts above would cut it off long before 64K.
@@ -425,7 +429,7 @@ These are targets, to be confirmed by the eval. The timeouts are per call.
 | Part B cross-group merges | Sonnet 5.5 | `high` | 16,000 | about 15k | 120 s | no merges that night |
 | Part B writer | Haiku 5.5 | `low` | 32,000 | about 18k | 120 s | templates |
 | Offline eval grader | Opus 5.5 | `high` | 8,000 | one case and its answer | — | re-run (through the Batch API) |
-| **POC today** | Opus 5.5 | `low` (Part A), `medium` (Part B) | 8,000 / 32,000 | about 3k / about 18k | SDK default | server-side fallback, then the no-AI path or templates |
+| **POC today** | Opus 5.5 (Part A); the Part B investigator rows above | `low` (Part A), `medium` (Part B) | 8,000 | about 3k / about 2–3k a first step | SDK default (Part A); 120 s a loop (Part B) | server-side fallback, then the no-AI path (Part A); Sonnet 5.5, then the template (Part B) |
 
 ### Is Claude too expensive?
 
@@ -597,10 +601,10 @@ A second vendor would only buy better replies during that outage, at the cost of
   - It is deterministic and idempotent per night: a re-run overwrites that night's output.
   - Its cost grows linearly with the number of flags.
 - **AI:**
-  - POC: one call per night drafts every group.
-  - Agentic: investigators run live and in parallel (section 4).
+  - POC: one investigator loop per group, 4 at a time, within the $0.60 cap (D3).
+  - Production: the same, plus Sonnet on the hardest groups and the cross-group merges (section 4).
     The Message Batches API (50% cheaper) is not used at night: it can take up to 24 hours, the brief wants a run in minutes, and it cannot run tool loops.
-    It is used only for single-call steps offline: the eval judge, the writer, and the POC's one-call draft when past nights are re-run.
+    It is used only for single-call steps offline: the eval judge and the writer.
   - Any group not finished by the deadline gets the template draft, which already exists.
 - **The fact-check and the template fallback do not change.**
   An AI draft that states a fact not in its group is replaced by the template.
@@ -806,7 +810,7 @@ The controls are mapped to the OWASP Top 10 for LLM applications (2025).
 | Send | outbox table in `runs/chs.db`, written in the approval's transaction | outbox table and relay | no lost or double sends |
 | Media | local files | S3 with lifecycle rules | the URL expires after 5 minutes; retention |
 | AI | `chs/llm.py`: one wrapper, with record and replay | the same wrapper; worker pool, rate limits, batches for evals | one place for retries, logging and cost |
-| Agent loop | `claude_agent` in `chs/llm.py` (D2): budgets, schema-checked tools, a recording per step. Parts A and B still make one structured call until D3 | a tool loop in `chs/llm.py`: tiers, budgets, a recording for every step (decision D2) | per-step control and replay |
+| Agent loop | `claude_agent` in `chs/llm.py` (D2): budgets, schema-checked tools, a recording per step. The Part B investigators use it (D3); Part A still makes one structured call per turn | a tool loop in `chs/llm.py`: tiers, budgets, a recording for every step (decision D2) | per-step control and replay |
 | Records | `chs/parta/records.py` | CRM API | the AI sees only the sender's records |
 | Replies | `chs/parta/messages.py`, `assistant.py` | the same | the guards and templates are the product |
 | Part B | `chs/partb/` | an event-triggered task | — |
@@ -873,8 +877,8 @@ Three questions, three tools:
 
 | Layer | What it checks | Today | Next |
 |---|---|---|---|
-| Unit | guards, money, normalisation, fact-check, review decisions | 14 Part A and 9 Part B tests | transition-table tests with D1 and D7 |
-| Scripted fake model | the paths around the AI: AI down, invalid JSON, refusal, follow-up cap | the `script()` fixture; a scripted step for the tool loop (`tests/test_llm.py`) | fakes for the Part B investigator tools (D3) |
+| Unit | guards, money, normalisation, fact-check, review decisions | 14 Part A and 10 Part B tests | transition-table tests with D1 and D7 |
+| Scripted fake model | the paths around the AI: AI down, invalid JSON, refusal, follow-up cap | the `script()` fixture; a scripted step for the tool loop (`tests/test_llm.py`); a scripted investigator and the caps (`tests/test_partb.py`) | a scripted Part A intake loop |
 | Replay | recorded model answers run through today's code | record and replay in `chs/llm.py`; `cassettes/` is still empty | record S1–S7 once. A missing cassette fails the test: CI has no key |
 | Contract | the ticket against `ticket_schema.json`; tool inputs against their schemas; sample webhook payloads | a schema check at run time | webhook samples with D4 |
 | Invariant | every flagged meter in exactly one group; no reply contains a time, price or cover promise | one Part B invariant | run the guard checks over every reply in the eval set |
@@ -959,7 +963,7 @@ Left out: "helpfulness 1–5", which is vague and drifts; "empathy", which "poli
 2. **One yes-or-no answer per criterion.** Criteria are checkable claims, not 1–5 scales. The score is the share of criteria passed.
 3. **A different model from the one graded.**
    - Opus 5.5 at `high` judges Haiku and Sonnet.
-   - While the POC runs Opus everywhere, Sonnet 5.5 at `high` judges, and the human spot checks cover the gap.
+   - While the POC runs Opus in Part A, Sonnet 5.5 at `high` judges, and the human spot checks cover the gap.
    - Judges tend to prefer answers from their own model.
 4. **Evidence before the verdict.**
    - The judge returns structured output through `claude_json`: `{criterion, evidence, pass}`, with the evidence quoted from the reply.
@@ -1231,7 +1235,7 @@ None of them is code, except the disclosure line in the first reply.
 - **D4. Web stack:** FastAPI for the receiver and a plain SQS consumer for the workers.
   Staff screens come from the existing ticket tool, or Django admin if we build them (section 10).
 - **D5. Tools:** native tools now, with one definition per tool. An MCP adapter for staff comes later, and A2A not yet (section 4).
-- **D6. Models:** the task-to-model table in section 5 as the target, confirmed by evals. The POC stays on Opus 5.5 until then. Effort, `max_tokens` and timeouts per task follow the settings table in section 5. Before the Growth tier, the eval also runs the cheaper non-Claude models in section 5.
+- **D6. Models:** the task-to-model table in section 5 as the target, confirmed by evals. The POC stays on Opus 5.5 until then, except the Part B investigators (D3), which run Haiku 5.5 and then Sonnet 5.5: on Opus the $0.60 cap would cover about 3 groups. Effort, `max_tokens` and timeouts per task follow the settings table in section 5. Before the Growth tier, the eval also runs the cheaper non-Claude models in section 5.
 - **D7. State:** transition tables in code, enforced by conditional updates and an audit table. No state-machine library (section 6).
 - **D8. Tracing:** OpenTelemetry at every tier. LLM traces in Langfuse Hobby for the POC, our Postgres at the Brief tier, and self-hosted Langfuse in the UAE at the Growth tier (section 18).
 - **D9. Brief-tier hosting:** API Gateway HTTP API → VPC link → one Fargate task with a public IP. Parameter Store for secrets. No load balancer, NAT or Redis until the Growth tier. About $41 a month (section 20).
