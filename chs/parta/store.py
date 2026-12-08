@@ -1,4 +1,5 @@
-"""Part A state: tickets and the outbox in one SQLite file, runs/chs.db (decision D1).
+"""App state in one SQLite file, runs/chs.db: Part A tickets and outbox (decision D1), and the
+data batches the ingestion pipeline (chs/ingest.py) stores for both parts.
 
 Replaces runs/queue.json, where a chat saving its ticket and a dispatcher approving it could
 overwrite each other. Here a chat only updates a ticket's content, an approval only fills an
@@ -28,6 +29,22 @@ CREATE TABLE IF NOT EXISTS outbox (  -- stands in for the WhatsApp send API
     to_phone  TEXT NOT NULL,
     sent_by   TEXT NOT NULL,
     text      TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ingest_batches (  -- one row per accepted source folder
+    batch_id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind        TEXT NOT NULL,  -- parta | partb
+    source      TEXT NOT NULL,
+    sha256      TEXT NOT NULL,  -- of the files, so the same files are stored once
+    counts      TEXT NOT NULL,  -- JSON: rows per dataset
+    ingested_at TEXT NOT NULL,
+    UNIQUE (kind, sha256)
+);
+CREATE TABLE IF NOT EXISTS ingest_rows (
+    batch_id INTEGER NOT NULL REFERENCES ingest_batches (batch_id),
+    dataset  TEXT NOT NULL,     -- e.g. customers, reading_flag
+    seq      INTEGER NOT NULL,  -- position in the file
+    row      TEXT NOT NULL,     -- JSON
+    PRIMARY KEY (batch_id, dataset, seq)
 );
 """
 COLS = "ticket_id, created_at, updated_at, ticket, dispatcher"

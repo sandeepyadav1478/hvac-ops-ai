@@ -13,12 +13,12 @@ Money model, per flagged meter and night:
   nights-in-a-row count when the run fills the whole 14-night window.
 Rules that do not change the bill (F2, T3) are not priced; their plant-energy cost is not estimated.
 """
-import csv
 import datetime as dt
-import json
 import pathlib
 import statistics
 from collections import Counter, defaultdict
+
+from chs import ingest
 
 RULES = {
     "R3": dict(rank=1, owner="developer", bill="measure", plain="Running total is negative",
@@ -83,14 +83,6 @@ RULES = {
                cause="Valve stuck open or actuator failed",
                checks=["Check the control valve and actuator: water flows with no temperature difference, so the valve is not closing"]),
 }
-NEED = {
-    "reading_flag.csv": {"flag_id", "night", "building_id", "building_name", "unit", "floor", "meter_id", "rule",
-                         "severity", "message", "nights_in_a_row", "first_flagged_night"},
-    "readings_last14.csv": {"meter_id", "night", "cooling_kwh", "volume_m3"},
-    "meters.csv": {"meter_id", "building_id", "unit", "floor", "unit_type", "gateway_id", "installed", "typical_kwh_per_night"},
-    "buildings.csv": {"building_id", "building_name", "meters_checked"},
-    "building_callouts.csv": {"building_id", "rule", "line"},
-}
 SEV = {"High": 3, "Medium": 2, "Low": 1}
 MONEY_NOTE = {
     "U2": "Probably recoverable: if the meters are still counting, the next good reading catches up.",
@@ -105,30 +97,30 @@ day = dt.date.fromisoformat
 
 
 def load(data_dir: str | pathlib.Path) -> dict:
-    d = pathlib.Path(data_dir)
-    tables = {}
-    for name, cols in NEED.items():
-        with (d / name).open(encoding="utf-8", newline="") as f:
-            r = csv.DictReader(f)
-            if missing := cols - set(r.fieldnames or []):
-                raise ValueError(f"{name} is missing columns: {sorted(missing)}")
-            tables[name] = list(r)
-    flags = tables["reading_flag.csv"]
-    if unknown := {f["rule"] for f in flags} - RULES.keys():
-        raise ValueError(f"reading_flag.csv has rules this tool does not know: {sorted(unknown)}")
+    """A night's data from its ingested batch (ingesting the folder first if it is new), indexed for triage.
+
+    Args:
+        data_dir: Part B folder: the five CSVs and one tariff*.json.
+    Returns:
+        flags, meters (by id), hist (readings per meter, oldest first), tariff, buildings (by id),
+        callouts, and night (the latest flagged night).
+    Raises:
+        IngestError: a ValueError; the files are new and fail validation, every problem listed.
+    """
+    t = ingest.load(data_dir)
+    flags = t["reading_flag"]
     for f in flags:
         f["nights_in_a_row"], f["floor"] = int(f["nights_in_a_row"]), int(f["floor"])
     meters = {m["meter_id"]: {**m, "floor": int(m["floor"]), "typical_kwh_per_night": float(m["typical_kwh_per_night"])}
-              for m in tables["meters.csv"]}
+              for m in t["meters"]}
     hist = defaultdict(list)
-    for r in tables["readings_last14.csv"]:
+    for r in t["readings_last14"]:
         hist[r["meter_id"]].append({"night": r["night"], "kwh": float(r["cooling_kwh"]), "m3": float(r["volume_m3"])})
     for h in hist.values():
         h.sort(key=lambda r: r["night"])
-    tariff = json.loads(next(d.glob("tariff*.json")).read_text(encoding="utf-8"))
-    return {"flags": flags, "meters": meters, "hist": hist, "tariff": tariff,
-            "buildings": {b["building_id"]: b for b in tables["buildings.csv"]},
-            "callouts": tables["building_callouts.csv"], "night": max(f["night"] for f in flags)}
+    return {"flags": flags, "meters": meters, "hist": hist, "tariff": t["tariff"][0],
+            "buildings": {b["building_id"]: b for b in t["buildings"]},
+            "callouts": t["building_callouts"], "night": max(f["night"] for f in flags)}
 
 
 def meter_money(meter: dict, flags: list[dict], hist: list[dict], tariff: dict) -> dict:

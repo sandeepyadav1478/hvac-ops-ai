@@ -1,4 +1,4 @@
-"""Customer, machine and ticket records (the JSON files CHS supplied). Pure lookups, no AI."""
+"""Customer, machine and ticket records (CHS's JSON files, as stored by the ingestion pipeline). Pure lookups, no AI."""
 import json
 import pathlib
 import re
@@ -26,12 +26,19 @@ def norm_serial(s: str) -> str:
 
 class Records:
     def __init__(self, data_dir: pathlib.Path = DATA):
-        load = lambda name: json.loads((data_dir / name).read_text(encoding="utf-8"))
-        self.customers = load("customers.json")["customers"]
-        m = load("machines.json")
-        self.machines, self.contracts = m["machines"], m["contracts"]
-        self.open_tickets = load("open_tickets.json")["tickets"]
-        self.ticket_schema = load("ticket_schema.json")
+        """Load the records from the folder's ingested batch, ingesting the folder first if it is new.
+
+        Args:
+            data_dir: Part A folder. Customers, machines, contracts and open tickets come from its
+                stored batch; the ticket schema and service policy are config and are read as files.
+        Raises:
+            IngestError: the folder's records fail validation (see chs/ingest.py).
+        """
+        from chs import ingest  # here, not at the top: ingest imports this module
+        rows = ingest.load(data_dir)
+        self.customers, self.machines, self.open_tickets = rows["customers"], rows["machines"], rows["open_tickets"]
+        self.contracts = {c["contract_id"]: c for c in rows["contracts"]}
+        self.ticket_schema = json.loads((data_dir / "ticket_schema.json").read_text(encoding="utf-8"))
         self.policy = (data_dir / "service_policy.md").read_text(encoding="utf-8")
 
     def customer_by_phone(self, phone: str):
