@@ -12,11 +12,11 @@ def table() -> str:
     Returns:
         One row per ticket, oldest first, or "Queue is empty."
     """
-    rows = [f"{'TICKET':<15}{'STATUS':<25}{'URG':<5}{'VERIFIED':<10}{'MACHINE':<14}{'ASKED FOR':<24}SUMMARY"]
+    rows = [f"{'TICKET':<15}{'STATUS':<35}{'URG':<5}{'VERIFIED':<10}{'MACHINE':<14}{'ASKED FOR':<24}SUMMARY"]
     for i in store.tickets():
         t = i["ticket"]
         status = f"approved: {i['dispatcher']['visit_time']}" if i["dispatcher"] else t["status"]
-        rows.append(f"{i['ticket_id']:<15}{status[:24]:<25}{t['urgency_suggested']:<5}{str(t['customer_verified']):<10}"
+        rows.append(f"{i['ticket_id']:<15}{status[:34]:<35}{t['urgency_suggested']:<5}{str(t['customer_verified']):<10}"
                     f"{(t['machine_serial'] or '?'):<14}{(t['customer_requested_time'] or '-')[:22]:<24}{t['issue_summary_en'][:70]}")
     return "\n".join(rows) if len(rows) > 1 else "Queue is empty."
 
