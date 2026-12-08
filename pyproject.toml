@@ -3,13 +3,22 @@ name = "hvac-ops-ai"
 version = "0.1.0"
 description = "CHS AI Applications Lead take-home: WhatsApp service-ticket assistant (Part A) and BTU-meter morning triage (Part B)"
 requires-python = ">=3.11"
-dependencies = ["anthropic", "openai", "jsonschema>=4"]
+dependencies = [
+    "anthropic",
+    "openai",
+    "jsonschema>=4",
+    "fastapi>=0.165.2",
+    "uvicorn>=0.56.0",
+]
 
 [project.scripts]
 chs = "chs.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=8",
+]
 
 [build-system]
 requires = ["hatchling"]

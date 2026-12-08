@@ -1,0 +1,311 @@
+"""HTTP service for both parts (FastAPI). The same code paths as the `chs` commands, over JSON.
+
+Run: uvicorn chs.api:app (the Docker image does this). Docs at /docs.
+Paths in requests (data folders, voice and image files) must sit under $CHS_DATA_ROOT
+(default sample_data/), so a caller cannot make the service read other files.
+shortcut: no authentication; the service binds to localhost in docker-compose.yml. Put it behind
+the company's SSO proxy before anyone else can reach it.
+"""
+import json
+import os
+import pathlib
+import threading
+from typing import Annotated, Literal
+
+from fastapi import FastAPI, HTTPException, Path, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field, model_validator
+
+from chs import ingest
+from chs.cli import _now, load_env, out_dir, triage_night
+from chs.llm import ROOT
+from chs.parta import dispatcher, store
+from chs.parta.assistant import Conversation
+from chs.partb import review
+
+load_env()
+app = FastAPI(title="CHS hvac-ops-ai", description="Part A: WhatsApp tickets and dispatcher approval. "
+              "Part B: BTU-meter triage and review.")
+NightId = Annotated[str, Path(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+
+
+def data_root() -> pathlib.Path:
+    """The one folder request paths may point into: $CHS_DATA_ROOT, default sample_data/."""
+    return pathlib.Path(os.getenv("CHS_DATA_ROOT", ROOT / "sample_data")).resolve()
+
+
+def safe_path(p: str, base: pathlib.Path | None = None) -> pathlib.Path:
+    """Resolve a request path and refuse anything outside the data root.
+
+    Args:
+        p: a path relative to base (or absolute, if it still lies under the data root).
+        base: where relative paths start; default the data root.
+    Returns:
+        The resolved path.
+    Raises:
+        HTTPException: 400 when the path escapes the data root.
+    """
+    path = ((base or data_root()) / p).resolve()
+    if not path.is_relative_to(data_root()):
+        raise HTTPException(400, f"path must be under {data_root().name}/")
+    return path
+
+
+@app.exception_handler(ingest.IngestError)
+def _rejected(_: Request, e: ingest.IngestError):
+    return JSONResponse({"detail": str(e).splitlines()[0], "problems": e.problems}, status_code=422)
+
+
+@app.exception_handler(PermissionError)
+def _forbidden(_: Request, e: PermissionError):
+    return JSONResponse({"detail": str(e)}, status_code=403)
+
+
+@app.exception_handler(ValueError)
+def _bad(_: Request, e: ValueError):
+    return JSONResponse({"detail": str(e)}, status_code=400)
+
+
+@app.get("/health")
+def health() -> dict:
+    """Liveness check.
+
+    Returns:
+        {"status": "ok", "llm_mode": the AI mode in use: replay, record, live or auto}.
+    """
+    return {"status": "ok", "llm_mode": os.getenv("LLM_MODE", "auto")}
+
+
+class Source(BaseModel):
+    source: str = Field(description="data folder, relative to the data root, e.g. partB")
+
+
+@app.post("/ingest")
+def run_ingest(body: Source) -> dict:
+    """Check a data folder and store it as one batch (nothing is stored if any check fails).
+
+    Args:
+        body: the folder to ingest.
+    Returns:
+        The batch: batch_id, kind, sha256, counts, ingested_at, new.
+    Raises:
+        422 with every problem when the folder is rejected; 400 for a path outside the data root.
+    """
+    return ingest.ingest(safe_path(body.source))
+
+
+# ---- Part A ----
+class Message(BaseModel):
+    type: Literal["text", "voice", "image"]
+    content: str | None = Field(None, description="the text, for type text")
+    file: str | None = Field(None, description="for voice and image: a file under sample_data/partA, e.g. images/x.png")
+
+    @model_validator(mode="after")
+    def _has_body(self):
+        if (self.type == "text") != bool(self.content) or (self.type != "text") != bool(self.file):
+            raise ValueError("a text message needs content; a voice or image message needs file")
+        return self
+
+
+class Turn(BaseModel):
+    phone: str
+    messages: list[Message] = Field(min_length=1, description="the messages the customer sent together")
+    now: str | None = Field(None, description="pretend time for a new chat, e.g. 2026-11-28T22:00 (Dubai)")
+
+
+class Phone(BaseModel):
+    phone: str
+
+
+# shortcut: chats live in this process's memory and are lost on restart; one worker only. Move them
+# to the database (or a queue keyed by phone) before running more than one worker.
+_chats: dict[str, tuple[Conversation, threading.Lock]] = {}
+_chats_lock = threading.Lock()
+
+
+def _chat(phone: str, now: str | None) -> tuple[Conversation, threading.Lock]:
+    with _chats_lock:
+        if phone not in _chats:
+            _chats[phone] = (Conversation(phone, now=_now(now)), threading.Lock())
+        return _chats[phone]
+
+
+@app.post("/chat")
+def chat(body: Turn) -> dict:
+    """One customer turn: the same assistant as `chs chat`. Turns from one phone run one at a time.
+
+    Args:
+        body: the sender's phone, the messages sent together, and an optional pretend time.
+    Returns:
+        {"reply": the text to send back, "ticket_id": the queued ticket or None, "status": the ticket status}.
+    Raises:
+        400 for a file outside sample_data/partA.
+    """
+    part_a = data_root() / "partA"
+    msgs = [{"type": "text", "content": m.content} if m.type == "text"
+            else {"type": m.type, "file": str(safe_path(m.file, part_a))} for m in body.messages]
+    conv, lock = _chat(body.phone, body.now)
+    with lock:
+        reply = conv.handle(msgs)
+        return {"reply": reply, "ticket_id": conv.ticket_id, "status": conv.status}
+
+
+@app.post("/chat/end")
+def chat_end(body: Phone) -> dict:
+    """The customer stopped replying: queue whatever the chat has so a person follows up.
+
+    Args:
+        body: the sender's phone.
+    Returns:
+        {"ticket_id", "status"} of the ended chat.
+    Raises:
+        404 when this phone has no open chat.
+    """
+    with _chats_lock:
+        conv, lock = _chats.pop(body.phone, (None, None))
+    if conv is None:
+        raise HTTPException(404, "no open chat for this phone")
+    with lock:
+        conv.end()
+    return {"ticket_id": conv.ticket_id, "status": conv.status}
+
+
+@app.get("/dispatch/tickets")
+def tickets() -> list[dict]:
+    """The dispatcher's queue, oldest first.
+
+    Returns:
+        Each item: ticket_id, created_at, updated_at, ticket, dispatcher (None until approved).
+    """
+    return store.tickets()
+
+
+@app.get("/dispatch/tickets/{ticket_id}")
+def ticket(ticket_id: str) -> dict:
+    """One queued ticket.
+
+    Args:
+        ticket_id: e.g. WA-261130-001.
+    Returns:
+        The queue item, as in /dispatch/tickets.
+    Raises:
+        404 when there is no such ticket.
+    """
+    try:
+        return dispatcher.find(ticket_id)
+    except KeyError as e:
+        raise HTTPException(404, str(e)) from None
+
+
+class Approval(BaseModel):
+    visit_time: str = Field(description="the booked slot, sent to the customer as written")
+    by: str = Field(description="the dispatcher's name")
+    callback_verified: bool = Field(False, description="an unverified sender was phoned back and checked")
+
+
+@app.post("/dispatch/tickets/{ticket_id}/approve")
+def approve(ticket_id: str, body: Approval) -> dict:
+    """Approve a ticket and queue the customer's confirmation (decision and message saved together).
+
+    Args:
+        ticket_id: the ticket to approve.
+        body: the visit time, the dispatcher's name and the callback flag.
+    Returns:
+        {"message": the text queued for the customer}.
+    Raises:
+        404 no such ticket; 400 blank time or name, or already approved; 403 unverified sender.
+    """
+    try:
+        return {"message": dispatcher.approve(ticket_id, body.visit_time, body.by, body.callback_verified)}
+    except KeyError as e:
+        raise HTTPException(404, str(e)) from None
+
+
+@app.get("/dispatch/outbox")
+def outbox() -> list[dict]:
+    """Messages the dispatcher has "sent" (the stand-in for the WhatsApp send API).
+
+    Returns:
+        Each message: ticket_id, at, to, sent_by, text.
+    """
+    return store.outbox()
+
+
+# ---- Part B ----
+class Night(BaseModel):
+    source: str = Field("partB", description="the night's data folder, relative to the data root")
+
+
+@app.post("/triage")
+def run_triage(body: Night) -> dict:
+    """Triage one night and draft its work orders: the same run as `chs triage`.
+
+    Args:
+        body: the night's data folder (ingested first if its files are new).
+    Returns:
+        night, flags, groups, totals (AED), ai (mode, cost, error) and how many drafts the AI and
+        the template wrote. The full drafts are at /triage/{night}/work_orders.
+    Raises:
+        422 with every problem when the night's files are rejected.
+    """
+    _, tri, out = triage_night(safe_path(body.source))
+    n_ai = sum(w["drafted_by"] == "ai" for w in out["work_orders"])
+    return {"night": tri["night"], "flags": tri["flags"], "groups": len(tri["groups"]), "totals": tri["totals"],
+            "ai": out["ai"], "drafted_by_ai": n_ai, "drafted_by_template": len(out["work_orders"]) - n_ai}
+
+
+def _night(night: str) -> pathlib.Path:
+    path = out_dir() / night / "work_orders.json"
+    if not path.is_file():
+        raise HTTPException(404, f"no triage for {night}; POST /triage first")
+    return path
+
+
+@app.get("/triage/{night}/work_orders")
+def work_orders(night: NightId) -> dict:
+    """A night's draft work orders and their review state.
+
+    Args:
+        night: YYYY-MM-DD.
+    Returns:
+        The work_orders.json document: night, ai, work_orders.
+    Raises:
+        404 when the night has not been triaged.
+    """
+    return json.loads(_night(night).read_text(encoding="utf-8"))
+
+
+class Decision(BaseModel):
+    decision: Literal["approve", "edit", "reject"]
+    by: str = Field(description="the reviewer's name")
+    reason: str = Field("", description="required to reject")
+    edits: dict | None = Field(None, description=f"for edit: fields from {sorted(review.EDITABLE)}")
+
+
+_review_lock = threading.Lock()  # work_orders.json is read, changed and written back
+
+
+@app.post("/triage/{night}/work_orders/{wo_id}")
+def decide(night: NightId, wo_id: str, body: Decision) -> dict:
+    """Approve, edit or reject one draft work order: the same rules as `chs review`. Nothing is sent.
+
+    Args:
+        night: YYYY-MM-DD.
+        wo_id: the work order, e.g. WO-2026-11-26-G01.
+        body: the decision, the reviewer's name, and the reason or edits it needs.
+    Returns:
+        The updated work order. approved.md is rewritten with every approved order.
+    Raises:
+        404 no such night or work order; 400 when the decision breaks a review rule
+        (already decided, no name, no reason, a field that cannot be edited).
+    """
+    path = _night(night)
+    with _review_lock:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        wo = next((w for w in doc["work_orders"] if w["wo_id"] == wo_id), None)
+        if wo is None:
+            raise HTTPException(404, f"no work order {wo_id} for {night}")
+        review.apply_decision(wo, body.decision, body.by, body.edits, body.reason)
+        review.save(path, doc)
+        (path.parent / "approved.md").write_text(review.approved_md(doc), encoding="utf-8")
+    return wo
