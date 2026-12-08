@@ -9,6 +9,7 @@ A cassette is keyed by a hash of the full request, so any change to a prompt or 
 the cassette, and the caller falls back to its no-AI path rather than replaying a stale answer.
 A tool loop records each model step; on replay the tools run again on local data.
 """
+import datetime as dt
 import hashlib
 import json
 import os
@@ -23,6 +24,7 @@ import jsonschema
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CASSETTES = ROOT / "cassettes"
 KEY_ENV = {"claude": "ANTHROPIC_API_KEY", "whisper": "OPENAI_API_KEY"}
+PRICE_PER_MTOK = {"claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}
 
 
 class LLMError(Exception):
@@ -71,6 +73,39 @@ def _fallbacks(model: str) -> dict:
     return {} if "haiku" in model else {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
 
 
+def usd(model: str | None, usage: dict | None) -> float:
+    """Estimated cost of Claude usage.
+
+    Args:
+        model: the model id; an unknown id is priced as Opus, the dearest, so estimates err high.
+        usage: token counts as the API reports them (input, output, cache read, cache write).
+    Returns:
+        USD.
+    """
+    pin, pout = next((p for m, p in PRICE_PER_MTOK.items() if (model or "").startswith(m)), PRICE_PER_MTOK["claude-opus-5-5"])
+    u = usage or {}
+    return (u.get("input_tokens", 0) * pin + u.get("cache_read_input_tokens", 0) * pin * 0.1
+            + u.get("cache_creation_input_tokens", 0) * pin * 1.25 + u.get("output_tokens", 0) * pout) / 1e6
+
+
+def spend_today(add: float = 0.0) -> float:
+    """Today's (UTC) estimated Claude spend across every process sharing runs/chs.db.
+
+    Args:
+        add: USD to add first.
+    Returns:
+        The day's total in USD.
+    """
+    from chs.parta.store import _tx  # here, not at the top: store imports this module
+    day = dt.datetime.now(dt.timezone.utc).date().isoformat()
+    with _tx() as con:
+        if add:
+            con.execute("INSERT INTO ai_spend (day, usd) VALUES (?, ?) "
+                        "ON CONFLICT (day) DO UPDATE SET usd = usd + excluded.usd", (day, add))
+        r = con.execute("SELECT usd FROM ai_spend WHERE day = ?", (day,)).fetchone()
+    return r[0] if r else 0.0
+
+
 def _cassette(kind: str, payload: dict, live) -> tuple[dict, str]:
     key = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:20]
     path = CASSETTES / kind / f"{key}.json"
@@ -79,7 +114,13 @@ def _cassette(kind: str, payload: dict, live) -> tuple[dict, str]:
         if not path.exists():
             raise LLMError(f"replay mode and no recorded {kind} answer for this input ({key})")
         return json.loads(path.read_text(encoding="utf-8")), key
+    if kind == "claude":  # the global breaker against a cost attack or a runaway loop (LLM10)
+        cap = float(os.getenv("CHS_AI_DAILY_USD", "25"))
+        if (spent := spend_today()) >= cap:
+            raise LLMError(f"daily AI budget reached: USD {spent:.2f} of {cap:.2f} (CHS_AI_DAILY_USD)")
     out = live()
+    if kind == "claude":  # shortcut: parallel calls can each pass the check, so a day can overshoot by a few calls
+        spend_today(usd(out.get("model") or payload.get("model"), out.get("usage")))
     if m == "record":
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")

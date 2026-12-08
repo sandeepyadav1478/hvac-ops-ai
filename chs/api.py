@@ -9,6 +9,8 @@ import json
 import os
 import pathlib
 import threading
+import time
+from collections import defaultdict, deque
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Request
@@ -21,6 +23,7 @@ from chs.cli import _now, load_env, out_dir, triage_night
 from chs.llm import ROOT
 from chs.parta import dispatcher, store
 from chs.parta.assistant import Conversation
+from chs.parta.records import norm_phone
 from chs.partb import review
 
 load_env()
@@ -99,8 +102,8 @@ def run_ingest(body: Source, _: User = Depends(require())) -> dict:
 # ---- Part A ----
 class Message(BaseModel):
     type: Literal["text", "voice", "image"]
-    content: str | None = Field(None, description="the text, for type text")
-    file: str | None = Field(None, description="for voice and image: a file under sample_data/partA, e.g. images/x.png")
+    content: str | None = Field(None, max_length=4096, description="the text, for type text (WhatsApp's own limit)")
+    file: str | None = Field(None, max_length=200, description="for voice and image: a file under sample_data/partA, e.g. images/x.png")
 
     @model_validator(mode="after")
     def _has_body(self):
@@ -109,20 +112,43 @@ class Message(BaseModel):
         return self
 
 
+PHONE = Field(min_length=6, max_length=24, pattern=r"^[0-9+()\- ]+$", description="the sender's number, e.g. +971500000101")
+
+
 class Turn(BaseModel):
-    phone: str
-    messages: list[Message] = Field(min_length=1, description="the messages the customer sent together")
+    phone: str = PHONE
+    messages: list[Message] = Field(min_length=1, max_length=10, description="the messages the customer sent together")
     now: str | None = Field(None, description="pretend time for a new chat, e.g. 2026-11-28T22:00 (Dubai)")
 
 
 class Phone(BaseModel):
-    phone: str
+    phone: str = PHONE
 
 
 # shortcut: chats live in this process's memory and are lost on restart; one worker only. Move them
 # to the database (or a queue keyed by phone) before running more than one worker.
 _chats: dict[str, tuple[Conversation, threading.Lock]] = {}
 _chats_lock = threading.Lock()
+SENDER_LIMIT, SENDER_WINDOW_S = 20, 600  # messages per number per 10 minutes: a flood is a cost attack
+_recent: dict[str, deque] = defaultdict(deque)  # shortcut: per process, like the chats
+
+
+def _within_limit(phone: str, n: int) -> bool:
+    """Count n new messages from this number, unless that would pass SENDER_LIMIT in the window.
+
+    Args:
+        phone: the sender, normalised so every spelling of one number shares a limit.
+        n: messages in this turn.
+    Returns:
+        True if the turn may go ahead (and is counted); False if it must be refused.
+    """
+    now, q = time.monotonic(), _recent[norm_phone(phone)]
+    while q and q[0] <= now - SENDER_WINDOW_S:
+        q.popleft()
+    if len(q) + n > SENDER_LIMIT:
+        return False
+    q.extend([now] * n)
+    return True
 
 
 def _chat(phone: str, now: str | None) -> tuple[Conversation, threading.Lock]:
@@ -141,11 +167,17 @@ def chat(body: Turn, _: User = Depends(require("channel"))) -> dict:
     Returns:
         {"reply": the text to send back, "ticket_id": the queued ticket or None, "status": the ticket status}.
     Raises:
-        400 for a file outside sample_data/partA.
+        400 for a file outside sample_data/partA; 429 when the number has sent more than
+        SENDER_LIMIT messages in SENDER_WINDOW_S seconds (the AI is not called).
     """
     part_a = data_root() / "partA"
     msgs = [{"type": "text", "content": m.content} if m.type == "text"
             else {"type": m.type, "file": str(safe_path(m.file, part_a))} for m in body.messages]
+    with _chats_lock:
+        allowed = _within_limit(body.phone, len(msgs))
+    if not allowed:
+        raise HTTPException(429, "too many messages from this number; try again later",
+                            headers={"Retry-After": str(SENDER_WINDOW_S)})
     conv, lock = _chat(body.phone, body.now)
     with lock:
         reply = conv.handle(msgs)

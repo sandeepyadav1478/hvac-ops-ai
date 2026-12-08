@@ -18,7 +18,6 @@ from chs.partb import writer
 from chs.partb.triage import day
 
 MODELS = ("claude-haiku-5-5", "claude-sonnet-5-5")  # Sonnet only for a group Haiku failed (SYSTEM_DESIGN section 5)
-PRICE_PER_MTOK = {"claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}
 BUDGET = Budget(tool_calls=8, tokens=40_000, seconds=120)
 MAX_GROUPS, COST_CAP_USD, WORKERS = 40, 0.60, 4
 LIST_CAP = 40  # rows per tool result, to bound tokens
@@ -141,9 +140,7 @@ def cost(model: str, trace: list[dict]) -> float:
     for e in trace:
         if e["event"] == "llm_call":
             u.update(e.get("usage") or {})
-    pin, pout = PRICE_PER_MTOK.get(model, (4.0, 20.0))
-    return (u["input_tokens"] * pin + u["cache_read_input_tokens"] * pin * 0.1
-            + u["cache_creation_input_tokens"] * pin * 1.25 + u["output_tokens"] * pout) / 1e6
+    return llm.usd(model, u)
 
 
 def investigate(g: dict, night: str, data: dict, index: dict) -> dict:

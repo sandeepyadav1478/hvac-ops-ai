@@ -30,6 +30,10 @@ CREATE TABLE IF NOT EXISTS outbox (  -- stands in for the WhatsApp send API
     sent_by   TEXT NOT NULL,
     text      TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS ai_spend (  -- estimated Claude spend per UTC day, for the daily breaker
+    day TEXT PRIMARY KEY,
+    usd REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS ingest_batches (  -- one row per accepted source folder
     batch_id    INTEGER PRIMARY KEY AUTOINCREMENT,
     kind        TEXT NOT NULL,  -- parta | partb

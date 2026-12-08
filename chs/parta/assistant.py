@@ -27,6 +27,11 @@ MAX_QUESTION_ROUNDS = 3  # then log what we have; the dispatcher calls for the r
 BUDGET = Budget(tool_calls=4, tokens=40_000, seconds=60)  # per customer turn
 FIELDS = ["contact_name", "site", "machine", "symptom", "urgency"]
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+AUDIO_TYPES = {".ogg", ".oga", ".opus", ".mp3", ".m4a", ".mp4", ".mpeg", ".mpga", ".wav", ".webm", ".flac"}
+MAX_AUDIO_BYTES = 16_000_000  # WhatsApp's own limit for audio
+# Not blocked (the AI treats customer text as data and cannot act), but flagged for the dispatcher
+INJECTION = re.compile(r"ignore (?:all |any |the |your )?(?:previous|prior|above|earlier) (?:instructions|messages|rules)"
+                       r"|system prompt|developer mode|you are now|reveal (?:your|the) (?:prompt|instructions)", re.I)
 
 SYSTEM = """You are the WhatsApp service-desk assistant for CHS, an HVAC, chiller and compressed-air service company in Dubai. Customers message you when a machine fails; you collect what a technician needs. A human dispatcher reviews every ticket and agrees every visit.
 
@@ -218,6 +223,8 @@ class Conversation:
             path = resolve_file(m["file"])
             if m["type"] == "voice":
                 try:
+                    if path.suffix.lower() not in AUDIO_TYPES or path.stat().st_size > MAX_AUDIO_BYTES:
+                        raise OSError("unsupported audio type or larger than 16 MB")
                     w, meta = llm.transcribe(path)
                     e.update(transcript=w["text"].strip(), stt_language=w.get("language"), unclear=voice_unclear(w))
                     self.log("tool_call", tool="whisper_transcribe", input=m["file"], output=w, meta=meta)
@@ -236,6 +243,10 @@ class Conversation:
                     self.log("error", where="image", file=m["file"], error=str(err))
         self.entries.append(e)
         self.log("customer_message", **{k: v for k, v in e.items() if k != "b64"})
+        note = "A customer message looks like an attempt to instruct the AI; check the reply and the ticket."
+        if (hit := INJECTION.search(e.get("text") or e.get("transcript") or "")) and note not in self.notes:
+            self.notes.append(note)
+            self.log("guard", action="possible_prompt_injection", match=hit.group(0))
 
     def _tools(self) -> list[Tool]:
         """The intake loop's tools, bound to this sender.
