@@ -1,0 +1,44 @@
+# The free tier of the CI gates in SYSTEM_DESIGN.md ("Every pull request"): no keys, no paid API calls.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ["3.11", "3.14"]  # the lowest supported version and the one used in development
+    env:
+      LLM_MODE: replay  # the AI is never called: recorded answers or the no-AI path
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - name: Install from the lock file
+        run: uv sync --locked
+      - name: Tests
+        run: uv run pytest -q
+      - name: Part A end to end, as in the README
+        run: |
+          uv run chs scenarios
+          uv run chs dispatch list
+          uv run chs dispatch approve WA-261130-001 --time "Tue 1 Dec, 09:00-11:00" --by ci
+          uv run chs dispatch outbox
+      - name: Part B end to end, as in the README
+        run: |
+          uv run chs triage
+          echo q | uv run chs review --by ci

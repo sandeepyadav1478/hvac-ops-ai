@@ -50,6 +50,8 @@ Nothing is sent anywhere.
 uv run pytest
 ```
 
+CI (`.github/workflows/ci.yml`) runs on every push and pull request, on Python 3.11 and 3.14. It runs the tests, then the Part A and Part B commands above end to end, with no keys and no paid AI calls.
+
 There are 43 tests, which use no network and no keys; the AI is replaced by scripted answers. They cover:
 
 - **Part A:**

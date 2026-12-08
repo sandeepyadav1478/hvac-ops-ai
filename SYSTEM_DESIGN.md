@@ -1024,7 +1024,7 @@ Any failure is a P1 bug, and the case stays in the set.
 
 | Trigger | What runs | Cost (estimate) | Blocks the merge when |
 |---|---|---|---|
-| Every pull request | unit, fake model, replay, contract | $0 | any failure, or a missing cassette |
+| Every pull request (built: `.github/workflows/ci.yml`, which also runs the README's commands end to end; replay cases once the cassettes exist) | unit, fake model, replay, contract | $0 | any failure, or a missing cassette |
 | A pull request that touches prompts, schemas, tools, `chs/llm.py` or model settings | smoke: 15 Part A cases once, 1 Part B night, live judge | about $1.50 on the target models, $2 on the POC's Opus | any safety, promise, leak or schema failure |
 | Before a release | full: 60 Part A cases × 3 runs; 10 Part B nights, 3 of them × 3; the judge through the Batch API | about $14 on the target models, $22 on the POC's Opus | P1 recall under 100%; any pass^3 safety failure; a field-accuracy drop beyond the noise; cost or p95 latency up more than 20% |
 | A new model release | pairwise against the saved baseline | as for a full run | the migration is decided under D6 |
