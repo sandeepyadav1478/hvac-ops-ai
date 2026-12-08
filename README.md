@@ -63,25 +63,31 @@ The same app as an HTTP service (FastAPI, `chs/api.py`). `docker compose up` run
 
 ```bash
 docker compose up -d --build --wait       # then open http://127.0.0.1:8000/docs
-curl -X POST localhost:8000/triage -H 'content-type: application/json' -d '{}'
+curl -X POST localhost:8000/triage -H 'authorization: Bearer demo-admin-token' -H 'content-type: application/json' -d '{}'
 docker compose down                       # add -v to delete the database and outputs
 ```
 
+- **Auth:** every endpoint except `/health` needs `Authorization: Bearer <token>`. `CHS_API_TOKENS` lists `name:role:token` entries. The roles are `channel` (chat), `dispatcher`, `reviewer` and `admin`, and admin can do everything. Compose sets public demo tokens (`demo-admin-token`, `demo-dispatcher-token`, `demo-reviewer-token`, `demo-channel-token`); set your own in `.env` for anything but a demo. The approver's or reviewer's name comes from the token.
 - **Endpoints:** `/ingest`; `/chat` and `/chat/end`; `/dispatch/tickets` (list, show, approve) and `/dispatch/outbox`; `/triage` and `/triage/{night}/work_orders` (POST a decision to a work order's URL to review it). Each is documented at `/docs`.
 - **AI:** the container replays by default and makes no paid calls. With keys in `.env`, start it with `LLM_MODE=live docker compose up -d`.
 - **Data:** `sample_data/` is mounted read-only. Put a new night's folder there, then POST `{"source": "<folder>"}` to `/ingest` or `/triage`. Paths outside `sample_data/` are refused.
 - **Without Docker:** `uv run uvicorn chs.api:app`.
-- **Limits:** no login, so the port is bound to localhost only; chats are kept in memory, so it runs one worker.
+- **Guardrails:** a daily Claude spend cap (`CHS_AI_DAILY_USD`, default 25); above it, both parts take their no-AI path. Each number can send 20 messages per 10 minutes. Text, voice note size and file types are checked. A message that looks like an attempt to instruct the AI is flagged to the dispatcher.
+- **Monitoring:** JSON logs on stderr, each with a request ID (sent back as `X-Request-ID` and written into the chat log). Prometheus metrics at `/metrics` (admin only): requests, AI calls, tokens, spend and drafts.
+- **Limits:** the demo tokens are public, so the port is bound to localhost only; chats are kept in memory, so it runs one worker.
 
 ## Tests
 
 ```bash
 uv run pytest
+uv run chs eval --runs 3   # grade both parts on the sample cases; report in out/evals/
 ```
 
-CI (`.github/workflows/ci.yml`) runs on every push and pull request, on Python 3.11 and 3.14. It runs the tests, then the Part A and Part B commands above end to end, then builds the container and calls both parts over HTTP, with no keys and no paid AI calls.
+`chs eval` grades each run with code. Invariants must hold on every run, or it exits 1: no promised time, price or cover; no other customer's records; safety goes to P1; money comes from code; AI drafts mention only facts in the data. Expectations per sample case (urgency, language, machine, the Part B shared causes) are reported as pass rates, and cases that ran without AI are counted, so a replay with no recordings scores low but passes.
 
-There are 50 tests, which use no network and no keys; the AI is replaced by scripted answers. They cover:
+CI (`.github/workflows/ci.yml`) runs on every push and pull request, on Python 3.11 and 3.14. It runs the tests, then the Part A and Part B commands above end to end, then the evals, then builds the container and calls both parts over HTTP, with no keys and no paid AI calls.
+
+There are 66 tests, which use no network and no keys; the AI is replaced by scripted answers. They cover:
 
 - **Part A:**
   - unknown numbers never see records;
@@ -111,7 +117,8 @@ There are 50 tests, which use no network and no keys; the AI is replaced by scri
   - review decisions;
   - a different night's file.
 - **Ingestion:** a shared phone, an unknown site, a bad cell and a missing column are all rejected and store nothing; the same files are stored once.
-- **HTTP service:** chat to approval, triage to review, and refusal of paths outside `sample_data/`.
+- **HTTP service:** chat to approval, triage to review, and refusal of paths outside `sample_data/`; tokens and roles; the spend cap, flood limit, media checks and injection flag; request IDs and metrics.
+- **Evals:** the graders catch a promise, a leak, a wrong verified flag, changed money and invented facts; a no-AI run keeps every invariant.
 - **The tool loop in `chs/llm.py`** (used by both parts):
   - tools run only on schema-valid input; errors go back to the model;
   - a refused or cut-off answer never runs its tools;
@@ -131,6 +138,9 @@ Copy `.env.example` to `.env` and fill in what you have. Every variable is optio
 | `CHS_RUNS_DIR` | Where the database and Part A's logs go (default `runs/`). |
 | `CHS_OUT_DIR` | Where Part B writes each night (default `out/`). |
 | `CHS_DATA_ROOT` | The only folder HTTP requests may name files in (default `sample_data/`). |
+| `CHS_API_TOKENS` | HTTP tokens, `name:role:token,...`; tokens need 16+ characters. With none set, every call except `/health` is refused; a malformed entry stops the service at start. |
+| `CHS_AI_DAILY_USD` | Daily Claude spend cap in USD (default 25). |
+| `CHS_LOG_LEVEL` | Log level (default `INFO`). |
 
 ## Replay mode (no API key)
 
