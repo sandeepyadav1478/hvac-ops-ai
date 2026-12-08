@@ -806,7 +806,7 @@ The controls are mapped to the OWASP Top 10 for LLM applications (2025).
 | Send | outbox table in `runs/chs.db`, written in the approval's transaction | outbox table and relay | no lost or double sends |
 | Media | local files | S3 with lifecycle rules | the URL expires after 5 minutes; retention |
 | AI | `chs/llm.py`: one wrapper, with record and replay | the same wrapper; worker pool, rate limits, batches for evals | one place for retries, logging and cost |
-| Agent loop | one structured call per turn today | a tool loop in `chs/llm.py`: tiers, budgets, a recording for every step (decision D2) | per-step control and replay |
+| Agent loop | `claude_agent` in `chs/llm.py` (D2): budgets, schema-checked tools, a recording per step. Parts A and B still make one structured call until D3 | a tool loop in `chs/llm.py`: tiers, budgets, a recording for every step (decision D2) | per-step control and replay |
 | Records | `chs/parta/records.py` | CRM API | the AI sees only the sender's records |
 | Replies | `chs/parta/messages.py`, `assistant.py` | the same | the guards and templates are the product |
 | Part B | `chs/partb/` | an event-triggered task | — |
@@ -874,7 +874,7 @@ Three questions, three tools:
 | Layer | What it checks | Today | Next |
 |---|---|---|---|
 | Unit | guards, money, normalisation, fact-check, review decisions | 14 Part A and 9 Part B tests | transition-table tests with D1 and D7 |
-| Scripted fake model | the paths around the AI: AI down, invalid JSON, refusal, follow-up cap | the `script()` fixture | a fake for each tool step of the loop (D2) |
+| Scripted fake model | the paths around the AI: AI down, invalid JSON, refusal, follow-up cap | the `script()` fixture; a scripted step for the tool loop (`tests/test_llm.py`) | fakes for the Part B investigator tools (D3) |
 | Replay | recorded model answers run through today's code | record and replay in `chs/llm.py`; `cassettes/` is still empty | record S1–S7 once. A missing cassette fails the test: CI has no key |
 | Contract | the ticket against `ticket_schema.json`; tool inputs against their schemas; sample webhook payloads | a schema check at run time | webhook samples with D4 |
 | Invariant | every flagged meter in exactly one group; no reply contains a time, price or cover promise | one Part B invariant | run the guard checks over every reply in the eval set |

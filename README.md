@@ -50,7 +50,7 @@ Nothing is sent anywhere.
 uv run pytest
 ```
 
-There are 32 tests, which use no network and no keys; the AI is replaced by scripted answers. They cover:
+There are 40 tests, which use no network and no keys; the AI is replaced by scripted answers. They cover:
 
 - **Part A:**
   - unknown numbers never see records;
@@ -75,6 +75,11 @@ There are 32 tests, which use no network and no keys; the AI is replaced by scri
   - the AI-down path;
   - review decisions;
   - a different night's file.
+- **The tool loop in `chs/llm.py`** (for the coming agents):
+  - tools run only on schema-valid input; errors go back to the model;
+  - a refused or cut-off answer never runs its tools;
+  - tool-call, token and time budgets;
+  - every step is recorded and replays offline.
 
 ## Environment
 
