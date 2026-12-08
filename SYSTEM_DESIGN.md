@@ -97,6 +97,8 @@ flowchart LR
 - **A machine is set only from a `match_serial` result**, never from the model's own text.
 - **Models:** Haiku 5.5 runs the loop. A photo goes to a vision subagent (Opus 5.5), which returns the nameplate fields.
   The main loop stays on one model, because switching models breaks the prompt cache.
+- **Built in the POC:** the loop with `check_serial` (for `match_serial`) and a final `submit_turn` that carries the reply and the fields.
+  The other tools are not built: the context already gives the sender's sites, machines and open tickets, and code decides hours and escalation. The POC loop runs on Opus 5.5 (D6), with no vision subagent.
 
 ### Part B: investigator agents (the morning analyst)
 
@@ -810,7 +812,7 @@ The controls are mapped to the OWASP Top 10 for LLM applications (2025).
 | Send | outbox table in `runs/chs.db`, written in the approval's transaction | outbox table and relay | no lost or double sends |
 | Media | local files | S3 with lifecycle rules | the URL expires after 5 minutes; retention |
 | AI | `chs/llm.py`: one wrapper, with record and replay | the same wrapper; worker pool, rate limits, batches for evals | one place for retries, logging and cost |
-| Agent loop | `claude_agent` in `chs/llm.py` (D2): budgets, schema-checked tools, a recording per step. The Part B investigators use it (D3); Part A still makes one structured call per turn | a tool loop in `chs/llm.py`: tiers, budgets, a recording for every step (decision D2) | per-step control and replay |
+| Agent loop | `claude_agent` in `chs/llm.py` (D2): budgets, schema-checked tools, a recording per step. The Part B investigators and the Part A intake loop use it (D3) | a tool loop in `chs/llm.py`: tiers, budgets, a recording for every step (decision D2) | per-step control and replay |
 | Records | `chs/parta/records.py` | CRM API | the AI sees only the sender's records |
 | Replies | `chs/parta/messages.py`, `assistant.py` | the same | the guards and templates are the product |
 | Part B | `chs/partb/` | an event-triggered task | — |
@@ -878,7 +880,7 @@ Three questions, three tools:
 | Layer | What it checks | Today | Next |
 |---|---|---|---|
 | Unit | guards, money, normalisation, fact-check, review decisions | 14 Part A and 10 Part B tests | transition-table tests with D1 and D7 |
-| Scripted fake model | the paths around the AI: AI down, invalid JSON, refusal, follow-up cap | the `script()` fixture; a scripted step for the tool loop (`tests/test_llm.py`); a scripted investigator and the caps (`tests/test_partb.py`) | a scripted Part A intake loop |
+| Scripted fake model | the paths around the AI: AI down, invalid JSON, refusal, follow-up cap | the `script()` fixture; a scripted step for the tool loop (`tests/test_llm.py`); a scripted investigator and the caps (`tests/test_partb.py`); a scripted intake loop (`tests/test_parta.py`) | the cross-group merge agent |
 | Replay | recorded model answers run through today's code | record and replay in `chs/llm.py`; `cassettes/` is still empty | record S1–S7 once. A missing cassette fails the test: CI has no key |
 | Contract | the ticket against `ticket_schema.json`; tool inputs against their schemas; sample webhook payloads | a schema check at run time | webhook samples with D4 |
 | Invariant | every flagged meter in exactly one group; no reply contains a time, price or cover promise | one Part B invariant | run the guard checks over every reply in the eval set |

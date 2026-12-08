@@ -50,7 +50,7 @@ Nothing is sent anywhere.
 uv run pytest
 ```
 
-There are 42 tests, which use no network and no keys; the AI is replaced by scripted answers. They cover:
+There are 43 tests, which use no network and no keys; the AI is replaced by scripted answers. They cover:
 
 - **Part A:**
   - unknown numbers never see records;
@@ -64,6 +64,7 @@ There are 42 tests, which use no network and no keys; the AI is replaced by scri
   - out-of-hours behaviour;
   - unclear voice notes;
   - dispatcher-only confirmation;
+  - the intake loop checks serials only against the sender's own machines;
   - an approval and its message are saved together, once, and a later chat message cannot undo it;
   - logging.
 - **Part B:**
@@ -78,7 +79,7 @@ There are 42 tests, which use no network and no keys; the AI is replaced by scri
   - the AI-down path;
   - review decisions;
   - a different night's file.
-- **The tool loop in `chs/llm.py`** (used by the Part B investigators):
+- **The tool loop in `chs/llm.py`** (used by both parts):
   - tools run only on schema-valid input; errors go back to the model;
   - a refused or cut-off answer never runs its tools;
   - tool-call, token and time budgets;
@@ -127,7 +128,7 @@ Plain code's jobs, all of which can be tested:
 
 **Part A**
 
-- **One Claude call per customer turn.** Several WhatsApp messages sent together are handled as one turn. The full conversation is sent each time, so there is no hidden state, and replay is exact.
+- **One short tool loop per customer turn** (`claude_agent`, at most 4 tool calls). The AI may call `check_serial`, which sees only the sender's own machines, and ends the turn with `submit_turn` (the reply and the extracted fields, checked against a schema). Several WhatsApp messages sent together are handled as one turn. The full conversation is sent each time, so there is no hidden state, and replay is exact.
 - **Records come from code, not the AI.**
   - The customer is looked up by phone number in code.
   - The AI sees only that customer's sites, machines and open tickets.

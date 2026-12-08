@@ -2,6 +2,7 @@
 
 Division of labour:
   Claude: understand any language, read photos and voice transcripts, extract fields, write the reply.
+          Each turn is a short tool loop (llm.claude_agent): it may check a serial, then submits the turn.
   Code:   verify the sender, look up machines and open tickets, decide status, enforce the policy
           on every reply (no times, prices, cover, record leaks), add fixed safety/time wording,
           build and validate the ticket, fall back to a human when the AI fails.
@@ -15,7 +16,7 @@ import re
 import jsonschema
 
 from chs import llm
-from chs.llm import LLMError
+from chs.llm import Budget, LLMError, Tool, ToolError
 from chs.parta import store
 from chs.parta.messages import guess_language, msg
 from chs.parta.records import DATA, Records, norm_serial
@@ -23,6 +24,7 @@ from chs.parta.store import runs_dir
 
 DUBAI = dt.timezone(dt.timedelta(hours=4), "Dubai")  # no daylight saving in the UAE
 MAX_QUESTION_ROUNDS = 3  # then log what we have; the dispatcher calls for the rest
+BUDGET = Budget(tool_calls=4, tokens=40_000, seconds=60)  # per customer turn
 FIELDS = ["contact_name", "site", "machine", "symptom", "urgency"]
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 
@@ -43,6 +45,8 @@ How to write the reply:
 - If a verified customer has several machines and it is not clear which one, ask which (you may mention the locations listed in CONTEXT), or ask for the serial number or a nameplate photo.
 - If a voice note is marked UNCLEAR or makes no sense as a service request, ask them to send it again or type the problem.
 - When the details are complete, say the request is logged and the service team will contact them to confirm. Do not say a technician is assigned or coming.
+
+Tools: check_serial tells you whether a serial (typed, spoken or read from a photo) is one of this sender's machines. Finish every turn by calling submit_turn with the reply and the extracted fields.
 
 A ticket needs: who is writing and from which company and site, which machine (serial, nameplate photo or a clear location), the symptom and any error code, and how urgent it is for the business.
 
@@ -162,6 +166,16 @@ class Conversation:
 
     # ---- one customer turn (WhatsApp users often send several messages in a row) ----
     def handle(self, messages: list[dict]) -> str:
+        """Process one customer turn and return the reply to send.
+
+        Args:
+            messages: the WhatsApp messages sent together, each {"type": "text", "content": ...}
+                or {"type": "voice" | "image", "file": ...}.
+
+        Returns:
+            The reply text: the AI's reply after the policy guards, plus any fixed messages, or a
+            fixed fallback when the AI is unavailable. The ticket is queued as a side effect.
+        """
         n0 = len(self.entries)
         for m in messages:
             self._ingest(m)
@@ -172,7 +186,9 @@ class Conversation:
         x, err = None, None
         for attempt in range(1 if llm.mode("claude") == "replay" else 2):
             try:
-                x, meta = llm.claude_json(SYSTEM.format(policy=self.rec.policy), self._content(), OUT_SCHEMA)
+                answer, meta = llm.claude_agent(SYSTEM.format(policy=self.rec.policy), self._content(), self._tools(),
+                                                BUDGET, on_step=lambda e, **d: self.log("agent_step", step=e, **d))
+                x = answer["input"]
                 self.log("llm_call", model=llm.claude_model(), **meta)
                 break
             except LLMError as e:
@@ -221,6 +237,29 @@ class Conversation:
         self.entries.append(e)
         self.log("customer_message", **{k: v for k, v in e.items() if k != "b64"})
 
+    def _tools(self) -> list[Tool]:
+        """The intake loop's tools, bound to this sender.
+
+        Returns:
+            [check_serial, submit_turn]. check_serial reads only the sender's own machines, so it
+            reveals nothing about other customers. submit_turn is the final call; the loop checks
+            its input against OUT_SCHEMA and sends a failure back to the model.
+        """
+        def check_serial(i: dict) -> dict:
+            if not self.customer:
+                raise ToolError("the sender is unverified, so serials cannot be checked; ask for their name, company and site")
+            m = next((m for m in self.rec.machines_for(self.customer) if norm_serial(m["serial"]) == norm_serial(i["serial"])), None)
+            if not m:
+                return {"serial": i["serial"], "at_sender_sites": False}
+            return {"serial": m["serial"], "at_sender_sites": True,
+                    **{k: m[k] for k in ("type", "model", "location_in_site")}}
+
+        return [Tool("check_serial", "Whether a serial is one of this sender's machines, and which machine.",
+                     {"type": "object", "properties": {"serial": STR}, "required": ["serial"], "additionalProperties": False},
+                     check_serial),
+                Tool("submit_turn", "The reply to send and the fields extracted so far. Call it once per turn.",
+                     OUT_SCHEMA, lambda i: {"accepted": True}, final=True)]
+
     def _context(self) -> str:
         lines = ["CONTEXT from CHS systems (for you only; not written by the customer)",
                  f"Now: {self.now:%A %Y-%m-%d %H:%M}, Dubai time."]
@@ -259,7 +298,7 @@ class Conversation:
             else:
                 txt = f"[customer, photo {e['file']}] (could not be opened)"
             blocks.append({"type": "text", "text": txt})
-        blocks.append({"type": "text", "text": "Write the next WhatsApp reply and the extracted fields."})
+        blocks.append({"type": "text", "text": "Call submit_turn with the next WhatsApp reply and the extracted fields."})
         return blocks
 
     def _resolve_machine(self) -> None:

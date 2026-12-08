@@ -40,13 +40,14 @@ def script(monkeypatch, *answers):
     """Make the AI return these answers in order; an Exception instance is raised instead."""
     q, seen = list(answers), []
 
-    def fake(system, content, schema, **_):
-        seen.append(content)
+    def fake(system, prompt, tools, budget=None, **_):
+        seen.append(prompt)
         a = q.pop(0)
         if isinstance(a, Exception):
             raise a
-        return a, {"cassette": "test", "mode": "test", "usage": None}
-    monkeypatch.setattr(llm, "claude_json", fake)
+        return {"tool": "submit_turn", "input": a, "result": {"accepted": True}}, \
+            {"cassettes": ["test"], "mode": "test", "usage": None, "tool_calls": 1}
+    monkeypatch.setattr(llm, "claude_agent", fake)
     return seen
 
 
@@ -115,9 +116,10 @@ def test_rubbish_ai_output_is_rejected(monkeypatch):
     monkeypatch.setattr(llm, "_cassette", lambda kind, payload, live: ({"text": "Sure! Here is your ticket"}, "k"))
     with pytest.raises(llm.LLMError):
         llm.claude_json("s", [], OUT_SCHEMA)
-    monkeypatch.setattr(llm, "_cassette", lambda kind, payload, live: ({"text": json.dumps({"reply": "hi"})}, "k"))
+    junk = {"content": [{"type": "tool_use", "id": "u1", "name": "submit_turn", "input": {"reply": "hi"}}], "stop_reason": "tool_use"}
+    monkeypatch.setattr(llm, "_cassette", lambda kind, payload, live: (junk, "k"))
     conv = Conversation(SARA, now=MONDAY_10)
-    conv.handle(TEXT("AC broken"))  # schema-invalid JSON takes the same no-AI path
+    conv.handle(TEXT("AC broken"))  # a schema-invalid turn, every time, runs out the budget: the no-AI path
     assert conv.ai_failed and conv.ticket_id
 
 
@@ -234,3 +236,23 @@ def test_every_run_is_logged(monkeypatch):
     conv.handle(TEXT("AC not cooling"))
     events = [json.loads(l)["event"] for l in conv.log.path.read_text().splitlines()]
     assert {"start", "tool_call", "customer_message", "llm_call", "assistant_reply", "ticket"} <= set(events)
+
+
+def test_intake_loop_checks_serials_only_for_the_senders_own_machines(monkeypatch):
+    monkeypatch.setenv("LLM_MODE", "live")
+    seen = []
+
+    def run_turn(phone, serial, final):
+        steps = [{"content": [{"type": "tool_use", "id": "u1", "name": "check_serial", "input": {"serial": serial}}],
+                  "stop_reason": "tool_use"},
+                 {"content": [{"type": "tool_use", "id": "u2", "name": "submit_turn", "input": final}], "stop_reason": "tool_use"}]
+        monkeypatch.setattr(llm, "_claude_step", lambda model, system, messages, *a: (seen.append(messages[-1]), steps.pop(0))[1])
+        conv = Conversation(phone, now=MONDAY_10)
+        conv.handle(TEXT(f"{serial} showing E4"))
+        return conv, seen[-1]["content"][0]
+
+    conv, result = run_turn(SARA, "vrf hd 4410", X(machine_serial_mentioned="VRF-HD-4410", machine_serial_source="customer_text"))
+    assert json.loads(result["content"])["at_sender_sites"] and valid(conv)["machine_match"] == "confirmed_by_customer"
+    conv, result = run_turn(UNKNOWN, "VRF-HD-4410", X(ready_for_ticket=False, missing_info=["contact_name", "site"]))
+    assert result["is_error"] and "unverified" in result["content"] and "HD" not in result["content"]
+    assert valid(conv)["customer_verified"] is False
