@@ -1,5 +1,201 @@
-# hvac-ops-ai
+# CHS take-home (AIL-2611)
 
-CHS take-home (AIL-2611): a WhatsApp service-ticket assistant and a BTU-meter billing triage.
+- **Part A:** a WhatsApp service-ticket assistant (command-line simulator) with a dispatcher approval step.
+- **Part B:** a morning triage of BTU-meter flags, with a human review step.
+- **System design (optional deep-dive):** [`SYSTEM_DESIGN.md`](SYSTEM_DESIGN.md) covers the production architecture, security, evals and cost.
 
-Work in progress.
+Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). No API key is needed to run anything: see [Replay mode](#replay-mode-no-api-key).
+
+## Run Part A (5 commands)
+
+```bash
+uv sync
+uv run chs scenarios                      # the 7 sample conversations, end to end (or: chs scenarios S4 S7)
+uv run chs dispatch list                  # the dispatcher's queue
+uv run chs dispatch approve WA-261130-004 --time "Tue 1 Dec, 09:00-11:00" --by Asha
+uv run chs chat --phone +971500000105     # chat as a customer yourself
+```
+
+- **Ticket IDs:** use the IDs that `chs scenarios` printed.
+- **Chat input:** type text, `/voice FILE [text]`, `/image FILE [text]`, or `/end`. Files can be paths, or names under `sample_data/partA/` such as `images/S4_controller_alarm.png`.
+- **Clock:** add `--now 2026-11-28T22:00` to `scenarios` or `chat` to test out-of-hours behaviour. Scenarios default to Monday 30 Nov 2026, 10:00 Dubai time, so replays are stable.
+- **Unverified senders:** `--callback-verified` approves a ticket from an unknown number after the dispatcher has phoned them.
+
+**Outputs, all under `runs/`:**
+
+- `logs/*.jsonl`: one log per conversation (every message, tool call, AI call, guard decision and ticket).
+- `queue.json`: the tickets waiting for the dispatcher.
+- `outbox.jsonl`: the messages the dispatcher "sent".
+- `scenarios/S*.json`: each conversation and its final ticket.
+
+## Run Part B (3 commands)
+
+```bash
+uv sync
+uv run chs triage                         # or: uv run chs triage path/to/another_night_folder
+uv run chs review --by Asha               # approve / edit / reject each draft work order
+```
+
+**Outputs, under `out/<night>/`:**
+
+- `summary.md`: the morning summary for a person to read.
+- `work_orders.json`: the drafts and the review decisions.
+- `triage.json`: every fact and number behind the drafts.
+- `approved.md`: the approved work orders, grouped by recipient.
+
+Nothing is sent anywhere.
+
+## Tests
+
+```bash
+uv run pytest
+```
+
+There are 30 tests, which use no network and no keys; the AI is replaced by scripted answers. They cover:
+
+- **Part A:**
+  - unknown numbers never see records;
+  - time, price and cover promises are blocked;
+  - safety escalation, including when the AI misses it;
+  - AI down and junk AI output;
+  - photo serial matching;
+  - a serial belonging to another customer;
+  - duplicate detection;
+  - the 3-question limit;
+  - out-of-hours behaviour;
+  - unclear voice notes;
+  - dispatcher-only confirmation;
+  - logging.
+- **Part B:**
+  - every flag lands in exactly one group;
+  - the three shared-cause groups are found;
+  - money direction and arithmetic;
+  - the fact-check rejects invented meters, numbers, gateways and evidence;
+  - the urgency floor;
+  - the AI-down path;
+  - review decisions;
+  - a different night's file.
+
+## Environment
+
+Copy `.env.example` to `.env` and fill in what you have. Every variable is optional.
+
+| Variable | Use |
+|---|---|
+| `ANTHROPIC_API_KEY` | Claude. You can also sign in with `ant auth login`; then set `LLM_MODE=record`, because `auto` looks only for the key. |
+| `CLAUDE_MODEL` | Default `claude-opus-5-5`. |
+| `OPENAI_API_KEY`, `WHISPER_MODEL` | Whisper for voice notes. |
+| `LLM_MODE` | `auto` (default) records answers when a key is set and replays them when not. Also `live`, `record`, `replay`. |
+| `CHS_RUNS_DIR` | Where Part A writes runs (default `runs/`). |
+
+## Replay mode (no API key)
+
+Every AI call goes through `chs/llm.py`, which saves each answer under `cassettes/`, keyed by a hash of the exact request.
+
+- **Without a key,** answers are replayed from `cassettes/`, so the sample scenarios and the sample night run exactly as recorded, for free.
+- **When the input changes** (a new scenario, an edited prompt, your own chat), nothing matches the recording. The code then treats the AI as unavailable and takes its no-AI path:
+  - Part A queues a ticket built from the raw messages and sends a safe holding reply.
+  - Part B writes template work orders from the rule table.
+- **So the replay mode also demonstrates the failure handling.** To use the live AI on new input, set a key.
+
+## Design choices
+
+**Code decides; the AI reads and writes.**
+
+The AI's jobs:
+
+- understanding any language;
+- reading photos (Part A);
+- extracting fields into a strict JSON schema;
+- drafting replies;
+- suggesting causes and wording work orders (Part B).
+
+Plain code's jobs, all of which can be tested:
+
+- every status, urgency floor and safety escalation;
+- every machine match;
+- every number;
+- every message that mentions a time, safety, desk hours or a ticket number.
+
+**Part A**
+
+- **One Claude call per customer turn.** Several WhatsApp messages sent together are handled as one turn. The full conversation is sent each time, so there is no hidden state, and replay is exact.
+- **Records come from code, not the AI.**
+  - The customer is looked up by phone number in code.
+  - The AI sees only that customer's sites, machines and open tickets.
+  - An unknown sender gets an empty context, and the ticket says `customer_verified: false` with a call-back note.
+- **Guards on every AI reply:**
+  - Regexes on the AI's English version of its reply catch time, visit, price and cover promises.
+  - Digits and "AED" in the original language are caught too.
+  - Names or serials belonging to other customers are caught.
+  - Anything caught is logged and replaced by a fixed template.
+- **Fixed, pre-written messages:**
+  - requested time ("passed on, not agreed");
+  - safety advice and the emergency line;
+  - out of hours;
+  - holding replies.
+
+  These exist in English, Arabic, Hindi and Urdu, and the AI never improvises them.
+- **The customer's requested time** is recorded verbatim (as the AI extracted it), shown to the dispatcher, and never agreed to.
+- **Safety:**
+  - The AI's `safety_concern` flag is combined with a keyword check on the symptoms, ignoring negations such as "no smoke".
+  - Either one makes the ticket P1 and `escalated_to_human_now`.
+- **Machines:**
+  - A serial typed by the customer, heard in a voice note or read from a photo is checked against the register.
+  - It only counts if it belongs to the sender's own site. One belonging to another customer is flagged, not trusted.
+  - With no serial, a machine is only `inferred_needs_confirmation`.
+  - Duplicates are found by matching the machine against open tickets.
+- **Limits:**
+  - at most 3 follow-up questions, then the ticket is logged anyway;
+  - two unclear voice notes in a row hand the case to a person;
+  - an AI error, a refusal, cut-off output or schema-invalid JSON all lead to the no-AI path, which still queues a ticket.
+- **Dispatcher:** `chs dispatch approve` is the only code path that sends a visit time. It needs the dispatcher's name, and refuses unverified senders unless `--callback-verified` is given.
+
+**Part B**
+
+- **Grouping is code.** Each meter goes to its most telling rule; the order is `R3 > R2 > R1 > U2 > E1 > … > F2`. Groups are then formed by building and rule.
+- **Evidence items, each with an ID, are computed for every group:**
+  - gateway concentration;
+  - adjacent floors;
+  - install batch;
+  - first-flagged dates;
+  - identical drops;
+  - missed nights;
+  - the readings themselves.
+- **Money is code.** For each meter and night, tonight's kWh is compared with the expected value: the water volume times the meter's own kWh/m³ from before the fault, or the tariff typical 2.326 if there is no believable history. The full method is at the end of `summary.md`.
+  - Results are split into under-billing, over-billing and bills to hold.
+  - Each result carries a confidence and a note on whether it can be recovered.
+  - F2 and T3 do not change the bill and are not priced.
+- **One Claude call** suggests cause, confidence (or `cannot_tell`), owner, urgency and wording for all groups.
+- **The fact-check:**
+  - An AI draft is thrown away and replaced by a template if it mentions a meter, unit, gateway, rule code or number that is not in that group's facts.
+  - The same applies if it cites evidence that does not exist, or claims a cause with no evidence.
+  - The AI never supplies money; urgency has a floor set by code.
+- **Cost:** the prompt is about 60k characters (about 18k input tokens). `max_tokens` is capped at 32k, so even the worst case on Opus 5.5 is about USD 0.72, and a typical run is about USD 0.31 (see the write-up).
+
+## What is mocked
+
+- **WhatsApp:**
+  - the command line stands in for incoming messages;
+  - `runs/outbox.jsonl` stands in for the send API;
+  - voice and image files stand in for downloaded media.
+- **CRM and ticketing:** the JSON files in `sample_data/partA` are the records; `runs/queue.json` is the dispatcher queue.
+- **Dispatcher and reviewer screens:** these are command-line commands.
+- **Sending work orders:** this is `approved.md`.
+
+## Known limits
+
+- **Languages:**
+  - The fixed messages exist in English, Arabic, Hindi and Urdu only, and were machine-translated: they need a native speaker's check.
+  - Other languages get the AI's reply in their language, plus the fixed messages in English.
+- **The reply guard** checks the AI's own English version of its reply, plus digits and "AED" in the original. A wrong back-translation could hide a promise. The fixed messages limit the risk, but do not remove it.
+- **When the AI is down,** the safety keyword net is English-only.
+- **Desk hours** are a fixed UTC+4 timetable, with no public holidays.
+- **The assistant is not the CRM.** It reads the sample JSON files and does not write tickets back to a real system.
+- **Voice "unclear" thresholds** are Whisper heuristics (no-speech probability and average log-probability), not tuned on real voice notes.
+- **Part B grouping** uses building + rule. A cause that spans buildings (one installer, one firmware) shows up as several groups; the evidence line "flagged in N buildings" hints at it.
+- **The Part B fact-check is strict.** It can reject a correct AI draft (for example one that mentions a number not in the facts); that group then falls back to the template, which is safe but less useful.
+- **Part B money is an estimate.**
+  - It rests on the meter's own history or the tariff typical.
+  - Totals are extrapolated beyond the 14-night window when the fault is older, and are marked as such.
+  - The plant-energy cost of F2 and T3 (valves stuck open, warm supply) is not estimated.
