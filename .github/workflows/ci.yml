@@ -23,7 +23,14 @@ jobs:
     env:
       LLM_MODE: replay  # the AI is never called: recorded answers or the no-AI path
     steps:
-      - uses: actions/checkout@v4
+      # The repo uses SHA-256 object IDs; actions/checkout makes a SHA-1 repo and cannot fetch them.
+      # shortcut: no token, so this works only while the repo is public; add the GITHUB_TOKEN header if it goes private.
+      - name: Check out
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python }}
@@ -51,7 +58,14 @@ jobs:
     env:
       LLM_MODE: replay
     steps:
-      - uses: actions/checkout@v4
+      # The repo uses SHA-256 object IDs; actions/checkout makes a SHA-1 repo and cannot fetch them.
+      # shortcut: no token, so this works only while the repo is public; add the GITHUB_TOKEN header if it goes private.
+      - name: Check out
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
       - name: Build, ingest, start the API (fails if ingestion or the health check fails)
         run: docker compose up -d --build --wait
       - name: Both parts over HTTP, signed in with the demo tokens
