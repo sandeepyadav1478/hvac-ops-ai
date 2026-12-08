@@ -53,7 +53,7 @@ Hard rules:
 - Do not guess beyond the evidence; "cannot_tell" is a good answer when it is true.
 - If submit_finding is not accepted, fix what the message says and submit again."""
 
-METER = {"type": "string", "description": "a meter id, e.g. MTR-A0105"}
+METER = {"type": "string", "description": "a meter id from the group's facts or a tool result"}
 
 
 def _counts(xs) -> str:
@@ -129,7 +129,7 @@ def tools(g: dict, data: dict, index: dict) -> tuple[list[Tool], list[dict], lis
              {"meter_id": METER, "nights": {"type": "integer", "minimum": 1, "maximum": 14}}),
         read(flagged_nearby, "Other flagged meters in the same building, within one floor of this meter.", {"meter_id": METER}),
         read(gateway_meters, "All flagged meters that report through one gateway, in any building.",
-             {"gateway_id": {"type": "string", "description": "e.g. GW-E3"}}),
+             {"gateway_id": {"type": "string", "description": "a gateway id from the group's facts or a tool result"}}),
         read(install_batch, "Flagged meters in any building installed within 14 days of this meter.", {"meter_id": METER}),
         Tool("submit_finding", "Your one finding for this group. Code checks it before accepting it.",
              writer.FINDING, submit, final=True),

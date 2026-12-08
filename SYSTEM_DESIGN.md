@@ -119,7 +119,7 @@ flowchart LR
   - Sonnet 5.5 on the 3 hardest groups: about $0.26.
   - A hard cap in code of $0.60 a run; any group left over gets a template. That is within the brief's "well under USD 1".
 - **Built in the POC (D3):** the facts layer, the fan-out, the caps, `readings`, `gateway_meters`, `install_batch` and `flagged_nearby` (for `floor_neighbours`), and `submit_finding` checked by code.
-  - Not built: `meter_info` (the facts already carry it), `building_callouts` (no data), `money` (the AI never handles money), the cross-group agent and the writer.
+  - Not built: `meter_info` (the facts already carry it), `building_callouts` (each group's evidence already quotes the dashboard call-out), `money` (the AI never handles money), the cross-group agent and the writer.
   - The finding carries the work order's wording, so there is no writer call.
   - Sonnet 5.5 runs only for a group Haiku failed, not for the 3 hardest.
 
