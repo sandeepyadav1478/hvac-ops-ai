@@ -44,15 +44,44 @@ uv run chs review --by Asha               # approve / edit / reject each draft w
 
 Nothing is sent anywhere.
 
+## Data ingestion
+
+Both parts read their data from `runs/chs.db`, not from the files. `chs ingest` checks a data folder and stores it as one batch; the commands above run it for you the first time they see a folder.
+
+```bash
+uv run chs ingest                         # both sample folders; or: uv run chs ingest path/to/night_folder
+```
+
+- **Checks:** every required file and column; every cell's type (a bad cell is reported with its file, line and column); unique IDs; and references: a machine's site and contract, a ticket's customer and machine, a flag's or reading's meter. An authorised phone may belong to only one customer.
+- **All or nothing:** a folder with any problem is rejected whole, every problem is listed, and nothing is stored.
+- **Stored once:** a batch is keyed by the files' sha256, so ingesting the same files again stores nothing; a changed file makes a new batch.
+- **Code:** `chs/ingest.py`; tables `ingest_batches` and `ingest_rows`.
+
+## Run in Docker (optional)
+
+The same app as an HTTP service (FastAPI, `chs/api.py`). `docker compose up` runs it as a pipeline: the `ingest` job checks and stores both sample folders, and the `api` starts only if that succeeded.
+
+```bash
+docker compose up -d --build --wait       # then open http://127.0.0.1:8000/docs
+curl -X POST localhost:8000/triage -H 'content-type: application/json' -d '{}'
+docker compose down                       # add -v to delete the database and outputs
+```
+
+- **Endpoints:** `/ingest`; `/chat` and `/chat/end`; `/dispatch/tickets` (list, show, approve) and `/dispatch/outbox`; `/triage` and `/triage/{night}/work_orders` (POST a decision to a work order's URL to review it). Each is documented at `/docs`.
+- **AI:** the container replays by default and makes no paid calls. With keys in `.env`, start it with `LLM_MODE=live docker compose up -d`.
+- **Data:** `sample_data/` is mounted read-only. Put a new night's folder there, then POST `{"source": "<folder>"}` to `/ingest` or `/triage`. Paths outside `sample_data/` are refused.
+- **Without Docker:** `uv run uvicorn chs.api:app`.
+- **Limits:** no login, so the port is bound to localhost only; chats are kept in memory, so it runs one worker.
+
 ## Tests
 
 ```bash
 uv run pytest
 ```
 
-CI (`.github/workflows/ci.yml`) runs on every push and pull request, on Python 3.11 and 3.14. It runs the tests, then the Part A and Part B commands above end to end, with no keys and no paid AI calls.
+CI (`.github/workflows/ci.yml`) runs on every push and pull request, on Python 3.11 and 3.14. It runs the tests, then the Part A and Part B commands above end to end, then builds the container and calls both parts over HTTP, with no keys and no paid AI calls.
 
-There are 43 tests, which use no network and no keys; the AI is replaced by scripted answers. They cover:
+There are 50 tests, which use no network and no keys; the AI is replaced by scripted answers. They cover:
 
 - **Part A:**
   - unknown numbers never see records;
@@ -81,6 +110,8 @@ There are 43 tests, which use no network and no keys; the AI is replaced by scri
   - the AI-down path;
   - review decisions;
   - a different night's file.
+- **Ingestion:** a shared phone, an unknown site, a bad cell and a missing column are all rejected and store nothing; the same files are stored once.
+- **HTTP service:** chat to approval, triage to review, and refusal of paths outside `sample_data/`.
 - **The tool loop in `chs/llm.py`** (used by both parts):
   - tools run only on schema-valid input; errors go back to the model;
   - a refused or cut-off answer never runs its tools;
@@ -97,7 +128,9 @@ Copy `.env.example` to `.env` and fill in what you have. Every variable is optio
 | `CLAUDE_MODEL` | Default `claude-opus-5-5`. |
 | `OPENAI_API_KEY`, `WHISPER_MODEL` | Whisper for voice notes. |
 | `LLM_MODE` | `auto` (default) records answers when a key is set and replays them when not. Also `live`, `record`, `replay`. |
-| `CHS_RUNS_DIR` | Where Part A writes runs (default `runs/`). |
+| `CHS_RUNS_DIR` | Where the database and Part A's logs go (default `runs/`). |
+| `CHS_OUT_DIR` | Where Part B writes each night (default `out/`). |
+| `CHS_DATA_ROOT` | The only folder HTTP requests may name files in (default `sample_data/`). |
 
 ## Replay mode (no API key)
 
@@ -193,11 +226,11 @@ Plain code's jobs, all of which can be tested:
 ## What is mocked
 
 - **WhatsApp:**
-  - the command line stands in for incoming messages;
+  - the command line (or `POST /chat`) stands in for incoming messages;
   - the outbox table in `runs/chs.db` stands in for the send API;
   - voice and image files stand in for downloaded media.
-- **CRM and ticketing:** the JSON files in `sample_data/partA` are the records; the tickets table in `runs/chs.db` is the dispatcher queue.
-- **Dispatcher and reviewer screens:** these are command-line commands.
+- **CRM and ticketing:** the JSON files in `sample_data/partA`, ingested into `runs/chs.db`, are the records; the tickets table in `runs/chs.db` is the dispatcher queue.
+- **Dispatcher and reviewer screens:** these are command-line commands and the matching HTTP endpoints.
 - **Sending work orders:** this is `approved.md`.
 
 ## Known limits
@@ -208,7 +241,7 @@ Plain code's jobs, all of which can be tested:
 - **The reply guard** checks the AI's own English version of its reply, plus digits and "AED" in the original. A wrong back-translation could hide a promise. The fixed messages limit the risk, but do not remove it.
 - **When the AI is down,** the safety keyword net is English-only.
 - **Desk hours** are a fixed UTC+4 timetable, with no public holidays.
-- **The assistant is not the CRM.** It reads the sample JSON files and does not write tickets back to a real system.
+- **The assistant is not the CRM.** It reads the ingested sample records and does not write tickets back to a real system.
 - **Voice "unclear" thresholds** are Whisper heuristics (no-speech probability and average log-probability), not tuned on real voice notes.
 - **Part B grouping** uses building + rule. A cause that spans buildings (one installer, one firmware) shows up as several groups. The investigators' gateway and install-batch tools look across buildings, but nothing merges the groups yet.
 - **The Part B fact-check is strict.** It can reject a correct finding (for example one that mentions a number not in the facts). The investigator can resubmit, but a group that keeps failing falls back to the template, which is safe but less useful.

@@ -805,7 +805,8 @@ The controls are mapped to the OWASP Top 10 for LLM applications (2025).
 
 | Concern | POC (this repo) | Production | Why |
 |---|---|---|---|
-| Inbound | command line | webhook service behind a load balancer | the brief scopes out the real API |
+| Inbound | command line, or `POST /chat` on the FastAPI service (`chs/api.py`) | webhook service behind a load balancer | the brief scopes out the real API |
+| Runtime | `docker compose up`: the ingest job, then one API container (uvicorn, one worker, localhost only, no login) | ECS Fargate services behind SSO (section 10) | the same image in both |
 | Order and queue | sequential | SQS FIFO, keyed by `wa_id` | order within a chat, parallel across chats |
 | State | `runs/chs.db` (SQLite, decision D1) | Postgres | the same conditional updates; Postgres adds many writers |
 | Approval | `chs/parta/dispatcher.py` | the existing ticket tool, or Postgres; Temporal later | buy before build |
@@ -813,7 +814,8 @@ The controls are mapped to the OWASP Top 10 for LLM applications (2025).
 | Media | local files | S3 with lifecycle rules | the URL expires after 5 minutes; retention |
 | AI | `chs/llm.py`: one wrapper, with record and replay | the same wrapper; worker pool, rate limits, batches for evals | one place for retries, logging and cost |
 | Agent loop | `claude_agent` in `chs/llm.py` (D2): budgets, schema-checked tools, a recording per step. The Part B investigators and the Part A intake loop use it (D3) | a tool loop in `chs/llm.py`: tiers, budgets, a recording for every step (decision D2) | per-step control and replay |
-| Records | `chs/parta/records.py` | CRM API | the AI sees only the sender's records |
+| Ingestion | `chs/ingest.py`: each folder checked, then stored whole or not at all, once per sha256 | the same checks on each CRM sync and each night's BTU export, run as a scheduled job | a bad export never half-loads |
+| Records | `chs/parta/records.py`, reading the ingested batch | CRM API | the AI sees only the sender's records |
 | Replies | `chs/parta/messages.py`, `assistant.py` | the same | the guards and templates are the product |
 | Part B | `chs/partb/` | an event-triggered task | — |
 | Logs | a JSONL file per conversation | OpenTelemetry traces and metrics | — |
