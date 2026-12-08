@@ -101,6 +101,9 @@ def triage_night(data_dir: str | pathlib.Path, out_root: pathlib.Path | None = N
     (d / "triage.json").write_text(json.dumps(tri, ensure_ascii=False, indent=2), encoding="utf-8")
     (d / "work_orders.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     (d / "summary.md").write_text(writer.summary_md(tri, out), encoding="utf-8")
+    from chs import obs
+    for w in out["work_orders"]:
+        obs.DRAFTS.labels(w["drafted_by"]).inc()
     return d, tri, out
 
 

@@ -19,6 +19,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_MODE", "replay")
     monkeypatch.setenv("CHS_API_TOKENS", ",".join(f"{NAMES[r]}:{r}:{t}" for r, t in TOKENS.items()))
     api._chats.clear()
+    api._recent.clear()  # the per-number flood limit
     return TestClient(api.app)
 
 

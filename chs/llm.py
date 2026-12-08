@@ -21,6 +21,8 @@ from dataclasses import dataclass
 
 import jsonschema
 
+from chs import obs
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CASSETTES = ROOT / "cassettes"
 KEY_ENV = {"claude": "ANTHROPIC_API_KEY", "whisper": "OPENAI_API_KEY"}
@@ -112,15 +114,24 @@ def _cassette(kind: str, payload: dict, live) -> tuple[dict, str]:
     m = mode(kind)
     if m == "replay":
         if not path.exists():
+            obs.ai_call(kind, m, "replay_miss")
             raise LLMError(f"replay mode and no recorded {kind} answer for this input ({key})")
+        obs.ai_call(kind, m, "replayed")
         return json.loads(path.read_text(encoding="utf-8")), key
     if kind == "claude":  # the global breaker against a cost attack or a runaway loop (LLM10)
         cap = float(os.getenv("CHS_AI_DAILY_USD", "25"))
         if (spent := spend_today()) >= cap:
+            obs.ai_call(kind, m, "budget_refused")
             raise LLMError(f"daily AI budget reached: USD {spent:.2f} of {cap:.2f} (CHS_AI_DAILY_USD)")
-    out = live()
-    if kind == "claude":  # shortcut: parallel calls can each pass the check, so a day can overshoot by a few calls
-        spend_today(usd(out.get("model") or payload.get("model"), out.get("usage")))
+    try:
+        out = live()
+    except LLMError:
+        obs.ai_call(kind, m, "error")
+        raise
+    cost = usd(out.get("model") or payload.get("model"), out.get("usage")) if kind == "claude" else 0.0
+    if cost:  # shortcut: parallel calls can each pass the check, so a day can overshoot by a few calls
+        spend_today(cost)
+    obs.ai_call(kind, m, "ok", out.get("usage") if kind == "claude" else None, cost)
     if m == "record":
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")

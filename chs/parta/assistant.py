@@ -15,7 +15,7 @@ import re
 
 import jsonschema
 
-from chs import llm
+from chs import llm, obs
 from chs.llm import Budget, LLMError, Tool, ToolError
 from chs.parta import store
 from chs.parta.messages import guess_language, msg
@@ -128,6 +128,9 @@ class RunLog:
 
     def __call__(self, event: str, **data):
         line = {"t": dt.datetime.now().isoformat(timespec="seconds"), "event": event, **data}
+        if rid := obs.request_id.get():
+            line["request_id"] = rid
+        obs.event(event, data)
         with self.path.open("a", encoding="utf-8") as f:
             f.write(json.dumps(line, ensure_ascii=False, default=str) + "\n")
 

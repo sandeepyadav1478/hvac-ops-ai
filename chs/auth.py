@@ -17,7 +17,7 @@ import hmac
 import os
 from dataclasses import dataclass
 
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 ROLES = ("channel", "dispatcher", "reviewer", "admin")
@@ -68,13 +68,14 @@ def require(*roles: str):
     Raises:
         HTTPException: 401 for a missing or unknown token, 403 for a role that may not call it.
     """
-    def check(cred: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> User:
+    def check(request: Request, cred: HTTPAuthorizationCredentials | None = Depends(_bearer)) -> User:
         digest = hashlib.sha256(cred.credentials.encode()).digest() if cred else b""
-        # compare against every entry, in constant time, so timing does not reveal a near-match
+        # each comparison is constant-time, so timing does not reveal how close a guess was
         user = next((u for d, u in users().items() if hmac.compare_digest(d, digest)), None)
         if user is None:
             raise HTTPException(401, "sign in with: Authorization: Bearer <token>", headers={"WWW-Authenticate": "Bearer"})
         if user.role != "admin" and user.role not in roles:
             raise HTTPException(403, f"the {user.role} role may not do this")
+        request.state.user = user  # for the access log
         return user
     return check

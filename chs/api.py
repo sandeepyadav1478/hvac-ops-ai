@@ -8,16 +8,19 @@ Every endpoint except /health needs a bearer token whose role allows it (chs/aut
 import json
 import os
 import pathlib
+import re
 import threading
 import time
+import uuid
 from collections import defaultdict, deque
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field, model_validator
 
-from chs import ingest
+from chs import ingest, obs
 from chs.auth import User, require, users
 from chs.cli import _now, load_env, out_dir, triage_night
 from chs.llm import ROOT
@@ -31,6 +34,37 @@ users()  # a malformed CHS_API_TOKENS stops the service at start, not at the fir
 app = FastAPI(title="CHS hvac-ops-ai", description="Part A: WhatsApp tickets and dispatcher approval. "
               "Part B: BTU-meter triage and review.")
 NightId = Annotated[str, Path(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+obs.setup_logging()
+
+
+@app.middleware("http")
+async def observe(request: Request, call_next):
+    """Give each request an ID, then count, time and log it as one JSON line.
+
+    Args:
+        request: the incoming request; a well-formed X-Request-ID header is kept, else a new ID is made.
+        call_next: the rest of the app.
+    Returns:
+        The response, with X-Request-ID set.
+    """
+    rid = request.headers.get("x-request-id", "")
+    token = obs.request_id.set(rid if REQUEST_ID.match(rid) else uuid.uuid4().hex)
+    t0, status = time.perf_counter(), 500
+    try:
+        response = await call_next(request)
+        status = response.status_code
+        response.headers["X-Request-ID"] = obs.request_id.get()
+        return response
+    finally:
+        route = getattr(request.scope.get("route"), "path", "unmatched")  # the template, never the raw path
+        seconds = time.perf_counter() - t0
+        obs.HTTP_REQUESTS.labels(request.method, route, str(status)).inc()
+        obs.HTTP_SECONDS.labels(route).observe(seconds)
+        user = getattr(request.state, "user", None)
+        obs.info("request", method=request.method, route=route, status=status, ms=round(seconds * 1000),
+                 user=user.name if user else None, role=user.role if user else None)
+        obs.request_id.reset(token)
 
 
 def data_root() -> pathlib.Path:
@@ -78,6 +112,16 @@ def health() -> dict:
         {"status": "ok", "llm_mode": the AI mode in use: replay, record, live or auto}.
     """
     return {"status": "ok", "llm_mode": os.getenv("LLM_MODE", "auto")}
+
+
+@app.get("/metrics")
+def metrics(_: User = Depends(require())) -> Response:
+    """Prometheus metrics: requests, latency, AI calls, tokens and spend, guard actions, drafts.
+
+    Returns:
+        The metrics in Prometheus text format. Admins only.
+    """
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 class Source(BaseModel):
