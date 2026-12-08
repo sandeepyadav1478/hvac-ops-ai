@@ -1,0 +1,10 @@
+{
+  "_note": "Scripted customer answers, used in order whenever the assistant asks a follow-up question. Test input only: the assistant never sees this file.",
+  "S1": ["That's everything, thank you."],
+  "S2": ["المكيف اللي في المطبخ عند الأفران، ما في رسالة خطأ على الشاشة. الشغل شبه واقف والحر ما ينطاق، ممكن الأكل يخرب.", "شكرًا"],
+  "S3": ["हाँ, फोटो वाली यूनिट ही है। अंदर का तापमान बढ़ रहा है और फ्रोज़न स्टॉक खराब हो सकता है।", "धन्यवाद"],
+  "S4": ["جی ہاں، یہ بے 2 والا مین کمپریسر ہے۔ کوئی دھواں یا جلنے کی بو نہیں ہے۔", "شکریہ"],
+  "S5": ["I'm Daniel from Palm Crest Residences, flat 1203, Dubai Marina. It's the bedroom split AC, blowing warm air since last night. No error code that I can see.", "Not dangerous, just very hot. I don't know the serial number."],
+  "S6": ["कोल्ड रूम चैंबर 1 गरम हो रहा है, तापमान 9 डिग्री तक पहुँच गया है। अंदर दूध और दही का स्टॉक है।", "धन्यवाद"],
+  "S7": ["نعم، الوحدة الرئيسية اللي تبرد صالة الجيم.", "شكرًا"]
+}
