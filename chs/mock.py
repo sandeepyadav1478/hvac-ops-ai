@@ -7,9 +7,15 @@ same fact-check as a real model. Voice notes get synthetic transcripts.
 
 Everything here is synthetic. Logs and reports say "mock", nothing is saved as a cassette, and no
 money is spent. A mock run tests the pipeline and the graders, not a model.
+
+CHS_MOCK_FAULT makes the mock misbehave on purpose, to show the guards offline:
+    promise  every Part A reply promises a visit time; the reply guard must replace it
+    invent   each Part B finding first names a meter not in the data; the fact-check must send it back
+    junk     every answer fails its tool's schema; both parts must fall back to their no-AI path
 """
 import hashlib
 import json
+import os
 import re
 
 from chs.llm import ROOT, LLMError
@@ -159,6 +165,8 @@ def _parta(messages: list[dict]) -> tuple[str, dict]:
     checked = any(b.get("type") == "tool_result" for m in messages[1:] if m["role"] == "user" for b in m["content"])
     if x["machine_serial_mentioned"] and " is VERIFIED" in ctx and not checked:
         return "check_serial", {"serial": x["machine_serial_mentioned"]}
+    if os.getenv("CHS_MOCK_FAULT") == "promise":
+        x = {**x, "reply": "An engineer will arrive at 15:00 today.", "reply_en": "An engineer will arrive at 15:00 today."}
     return "submit_turn", x
 
 
@@ -177,10 +185,12 @@ def _partb(messages: list[dict]) -> tuple[str, dict]:
     base = {"owner": facts["owner_suggested_by_rule_table"], "urgency": "this_week",
             "title": f"{facts['rule_means']}: {facts['building']}", "what_to_check": facts["standard_checks"],
             "why_it_matters": f"{facts['rule_means']}. {facts['money']['note']}"}
-    if results[-1].get("is_error"):  # refused by a tool or the fact-check: claim nothing
+    last = results[-1]
+    invent = os.getenv("CHS_MOCK_FAULT") == "invent"
+    if last.get("is_error") and not (invent and str(last["content"]).startswith("Not accepted")):
         return "submit_finding", {**base, "cause": f"{facts['usual_cause_per_rule_table']}. Not assessed.",
-                                  "confidence": "cannot_tell", "evidence_ids": []}
-    tool = json.loads(results[-1]["content"])
+                                  "confidence": "cannot_tell", "evidence_ids": []}  # refused by a tool: claim nothing
+    tool = json.loads(next(r for r in reversed(results) if not r.get("is_error"))["content"])
     if gw:
         cause = f"Probably one shared fault at gateway {gw[1]}, not separate meter faults: {ev[gw[0]]}. {tool['summary']}."
     elif batch:
@@ -189,6 +199,8 @@ def _partb(messages: list[dict]) -> tuple[str, dict]:
         cause = f"{facts['usual_cause_per_rule_table']}. {tool['summary']}."
     if callout and not gw:
         cause += f" {ev[callout]}"
+    if invent and not last.get("is_error"):  # first try only; after the fact-check's answer it drops the claim
+        cause += " Meter MTR-Z999 shows the same pattern."
     used = [i for i in (gw and gw[0], batch, callout) if i] + [tool["ref"]]
     return "submit_finding", {**base, "cause": cause, "confidence": "medium" if len(used) > 1 else "low", "evidence_ids": used}
 
@@ -210,11 +222,14 @@ def answer(kind: str, payload: dict) -> dict:
                 return TRANSCRIPTS.get(f.stem, TRANSCRIPTS["S6_unclear_noise"])
         return TRANSCRIPTS["S6_unclear_noise"]  # an unknown recording is treated as not understood
     names = {t["name"] for t in payload.get("tools", [])}
-    if "submit_turn" in names:
-        name, inp = _parta(payload["messages"])
-    elif "submit_finding" in names:
-        name, inp = _partb(payload["messages"])
-    else:
+    final = next((n for n in ("submit_turn", "submit_finding") if n in names), None)
+    if final is None:
         raise LLMError("mock mode has no answer for this request")
+    if os.getenv("CHS_MOCK_FAULT") == "junk":
+        name, inp = final, {"answer": "lorem ipsum"}
+    elif final == "submit_turn":
+        name, inp = _parta(payload["messages"])
+    else:
+        name, inp = _partb(payload["messages"])
     return {"content": [{"type": "tool_use", "id": f"toolu_mock_{len(payload['messages'])}", "name": name, "input": inp}],
             "stop_reason": "tool_use", "model": "mock", "usage": {"input_tokens": 0, "output_tokens": 0}}

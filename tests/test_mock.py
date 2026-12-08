@@ -20,6 +20,19 @@ def test_mock_runs_the_ai_path_for_both_parts_and_keeps_every_invariant(tmp_path
     assert "not a model" in (tmp_path / "eval" / "report.md").read_text()
 
 
+@pytest.mark.parametrize("fault", ["promise", "invent", "junk"])
+def test_a_misbehaving_ai_never_breaks_an_invariant(fault, tmp_path, monkeypatch):
+    monkeypatch.setenv("CHS_MOCK_FAULT", fault)
+    r = evals.run(1, tmp_path / "eval")
+    assert r["invariant_failures"] == []
+    no_ai = [c["no_ai"] for c in r["cases"].values()]
+    assert all(no_ai) if fault == "junk" else not any(no_ai)  # junk falls back everywhere; the others are fixed or caught
+    if fault == "promise":
+        assert "reply_replaced" in "".join(p.read_text() for p in (tmp_path / "eval").rglob("*.jsonl"))
+    if fault == "invent":
+        assert r["score"]["passed"] == r["score"]["of"]  # each finding was sent back, fixed and accepted
+
+
 def test_unknown_voice_note_is_treated_as_unclear(tmp_path):
     f = tmp_path / "note.ogg"
     f.write_bytes(b"not a sample recording")
