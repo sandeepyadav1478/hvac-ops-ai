@@ -33,6 +33,12 @@ def test_a_misbehaving_ai_never_breaks_an_invariant(fault, tmp_path, monkeypatch
         assert r["score"]["passed"] == r["score"]["of"]  # each finding was sent back, fixed and accepted
 
 
+def test_daily_cap_applies_in_mock_mode_too(monkeypatch):
+    monkeypatch.setenv("CHS_AI_DAILY_USD", "0")
+    with pytest.raises(llm.LLMError, match="daily AI budget reached"):
+        llm._cassette("claude", {"n": 1}, lambda: pytest.fail("no API in mock mode"))
+
+
 def test_unknown_voice_note_is_treated_as_unclear(tmp_path):
     f = tmp_path / "note.ogg"
     f.write_bytes(b"not a sample recording")

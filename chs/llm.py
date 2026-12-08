@@ -113,6 +113,11 @@ def _cassette(kind: str, payload: dict, live) -> tuple[dict, str]:
     key = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:20]
     path = CASSETTES / kind / f"{key}.json"
     m = mode(kind)
+    if kind == "claude" and m != "replay":  # the global breaker against a cost attack or a runaway loop (LLM10); mock too, so it can be shown offline
+        cap = float(os.getenv("CHS_AI_DAILY_USD", "25"))
+        if (spent := spend_today()) >= cap:
+            obs.ai_call(kind, m, "budget_refused")
+            raise LLMError(f"daily AI budget reached: USD {spent:.2f} of {cap:.2f} (CHS_AI_DAILY_USD)")
     if m == "mock":
         from chs import mock
         out = mock.answer(kind, payload)
@@ -124,11 +129,6 @@ def _cassette(kind: str, payload: dict, live) -> tuple[dict, str]:
             raise LLMError(f"replay mode and no recorded {kind} answer for this input ({key})")
         obs.ai_call(kind, m, "replayed")
         return json.loads(path.read_text(encoding="utf-8")), key
-    if kind == "claude":  # the global breaker against a cost attack or a runaway loop (LLM10)
-        cap = float(os.getenv("CHS_AI_DAILY_USD", "25"))
-        if (spent := spend_today()) >= cap:
-            obs.ai_call(kind, m, "budget_refused")
-            raise LLMError(f"daily AI budget reached: USD {spent:.2f} of {cap:.2f} (CHS_AI_DAILY_USD)")
     try:
         out = live()
     except LLMError:
