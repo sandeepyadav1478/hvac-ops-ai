@@ -1,0 +1,28 @@
+# Pipeline: `ingest` checks and stores both sample folders; `api` starts only if that succeeded.
+# Both share the /data volume, which holds runs/chs.db and out/.
+x-app: &app
+  build: .
+  image: hvac-ops-ai
+  env_file:                                # API keys, if you have them
+    - {path: .env, required: false}
+  environment:
+    LLM_MODE: ${LLM_MODE:-replay}            # replay: no paid calls. Set LLM_MODE=live to use the keys
+  volumes:
+    - data:/data
+    - ./sample_data:/app/sample_data:ro      # drop a new night's folder here, then POST /ingest
+
+services:
+  ingest:
+    <<: *app
+    command: ["chs", "ingest"]
+    restart: "no"
+  api:
+    <<: *app
+    depends_on:
+      ingest: {condition: service_completed_successfully}
+    ports:
+      - "127.0.0.1:8000:8000"                # localhost only: the API has no login
+    restart: unless-stopped
+
+volumes:
+  data:

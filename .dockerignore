@@ -1,0 +1,8 @@
+# Allow-list: only what the service needs goes into the image (never .env, docs/, runs/ or out/)
+*
+!chs/
+!sample_data/
+!cassettes/
+!pyproject.toml
+!uv.lock
+**/__pycache__
