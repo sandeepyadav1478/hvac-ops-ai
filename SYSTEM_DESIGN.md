@@ -1118,22 +1118,22 @@ Token counts are estimates. A week of live traffic replaces them with logged `us
 
 ### Per part, at the Brief tier
 
-| Part | POC as built (Opus 5.5 everywhere) | Production target (section 5 models, UAE hosting) | Basis for the target |
+| Part | POC as built (Opus 5.5 for Part A; Haiku 5.5, then Sonnet 5.5, for Part B) | Production target (section 5 models, UAE hosting) | Basis for the target |
 |---|---:|---:|---|
-| Part A AI | 31.60 | **2.24** | Haiku loop: 1,200 turns × 3 calls × 3.9k tokens in (60% cache reads) + 500 out = 1.69. Opus photo subagent: 30 × (1.6k in + 0.6k out) = 0.55. If the eval moves the loop to Sonnet 5.5: about 26 |
+| Part A AI | 40 (1,200 turns × 1.4 calls) | **2.24** | Haiku loop: 1,200 turns × 3 calls × 3.9k tokens in (60% cache reads) + 500 out = 1.69. Opus photo subagent: 30 × (1.6k in + 0.6k out) = 0.55. If the eval moves the loop to Sonnet 5.5: about 26 |
 | Voice | 0.11 | **0.11** | 18.75 minutes on `whisper-1`; 0.06 on `gpt-4o-mini-transcribe` if its eval passes |
-| Part B AI | 9.40 (worst case 0.72 a night) | **15.60** (cap 0.60 a night = 18) | per night: Haiku on 33 groups 0.19 + Sonnet on the 3 hardest 0.26 + Sonnet merges 0.06 + Haiku writer 0.007 |
+| Part B AI | 7 to 18 (no merges or writer; cap 0.60 a night) | **15.60** (cap 0.60 a night = 18) | per night: Haiku on 33 groups 0.19 + Sonnet on the 3 hardest 0.26 + Sonnet merges 0.06 + Haiku writer 0.007 |
 | WhatsApp | 0 (simulated) | **0 to 8** | about 6 replies a ticket = 900, under the 1,000 free; worst case 1,350 replies = 5.49, plus 150 confirmation templates outside the window = 2.35 |
 | Hosting | 0 (laptop) | **41** | Fargate 0.5 vCPU / 1 GB always on 18.75; RDS micro Single-AZ 13.87 + 20 GB 2.80; public IPv4 3.65; KMS key 1; logs 0.63; Part B task 0.26; API Gateway, SQS, S3, ECR, Scheduler under 0.10 together |
 | LLM traces | 0 (Langfuse Hobby) | **0** | Postgres table (section 18) |
 | CI | 0 | **0** | GitHub Actions on a public repo |
-| **Total** | **≈ 41 + hosting** | **≈ 59 to 67** | Multi-AZ RDS adds 16.67. A 0.25 vCPU task saves 9.37 |
+| **Total** | **≈ 47 to 58 + hosting** | **≈ 59 to 67** | Multi-AZ RDS adds 16.67. A 0.25 vCPU task saves 9.37 |
 
 **What the numbers say:**
 
 - **At this volume, hosting is the bill.** AI is about $18 and fixed infrastructure about $41.
   Per ticket: AI ≈ $0.015 (Part A) and hosting ≈ $0.27.
-- **The agentic Part B costs about $6 a month more** than the single Opus call, and buys per-group evidence and merges across buildings.
+- **The production Part B costs up to about $9 a month more** than the POC's, and adds merges across buildings and a writer.
   The $0.60 nightly cap bounds it.
 - **At scale, WhatsApp outgrows AI.** A Haiku turn costs about $0.0014 and a paid reply $0.0157, 11 times more.
   So debounce (one reply per burst) and no reply to "ok" or "thanks" save more than any model choice.
