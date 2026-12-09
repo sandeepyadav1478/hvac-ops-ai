@@ -217,6 +217,9 @@ uv run chs eval --runs 3      # grades both parts; the report goes in out/evals/
   - drafts cite only facts in the data.
 
   Results per case (urgency, language, machine, the shared causes) are reported as pass rates.
+- **What score to expect:**
+  - With `LLM_MODE=mock`: 0 rules broken and 31 of 31 expectations.
+  - With no key and no mock, it replays, and `cassettes/` is empty, so every case takes the no-AI path: 0 rules broken, 13 of 31 expectations. Without the AI, no serials are read from photos or voice notes, no error codes are extracted, and Part B gets template causes. That is the fallback working, not a failure.
 - **CI** (`.github/workflows/ci.yml`) runs on every push, on Python 3.11 and 3.14: the tests, both parts end to end, the evals, then the container over HTTP. It uses no keys and makes no paid calls.
 
 ## Environment
