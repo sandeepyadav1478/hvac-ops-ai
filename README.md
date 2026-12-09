@@ -7,6 +7,7 @@
 Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/). No API key is needed to run anything:
 
 - **To see the AI path without a key,** run `export LLM_MODE=mock` first. Claude and Whisper are replaced by scripted answers ([Mock mode](#mock-mode-no-api-key-ai-path-shown)), and the [walkthrough](#walkthrough-the-design-in-system_designmd-offline) shows each part of the design.
+- **The demo, step by step,** with commands to copy and alternatives for each step: [Demo, step by step](#demo-step-by-step).
 - **Without a key and without `LLM_MODE=mock`,** answers are replayed from `cassettes/`, and any input with no recording takes the no-AI path ([Replay mode](#replay-mode-no-api-key)).
 
 ## Run Part A (5 commands)
@@ -217,6 +218,137 @@ curl -H "$B demo-admin-token" localhost:8000/metrics | grep ^chs_              #
 ```
 
 More than 20 messages from one number in 10 minutes get a 429, and the AI is not called. Every response carries an `X-Request-ID`.
+
+## Demo, step by step
+
+This is the order of the recorded demo. Each step has one block to copy, then alternatives. Everything runs in mock mode, with no key and no cost.
+
+**0. Set up (once)**
+
+```bash
+export LLM_MODE=mock
+rm -rf runs out                   # deletes earlier output, so the ticket IDs below match
+uv sync
+```
+
+Alternatives:
+
+- **Keep your earlier output:** instead of `rm -rf`, run `export CHS_RUNS_DIR=/tmp/chs-demo/runs CHS_OUT_DIR=/tmp/chs-demo/out`. The night's folder is then under `/tmp/chs-demo/out/`, and step 2's logs are under `/tmp/chs-demo/runs/logs/`.
+- **The no-AI fallback:** `export LLM_MODE=replay`.
+- **The live models:** put the keys in `.env`, then `export LLM_MODE=live`.
+
+**1. Three customers: Hindi, Urdu and an unknown number**
+
+```bash
+uv run chs scenarios S3 S4 S5
+```
+
+The tickets:
+
+- S3 → `WA-261130-001`: P1, with the serial read from the photo.
+- S4 → `WA-261130-002`: asks for 3 pm, which is recorded but not agreed.
+- S5 → `WA-261130-003`: unverified.
+
+Alternatives:
+
+- `uv run chs scenarios`: all 7. On an empty queue, the ticket numbers follow the scenario numbers.
+- `uv run chs scenarios S1 S2`: English and Arabic.
+- `uv run chs scenarios S6 S7`: an unclear voice note (the customer is asked to resend it), and a duplicate of an open ticket.
+- `uv run chs scenarios S4 --now 2026-11-28T22:00`: out of hours, so the desk-hours message is added.
+- `uv run chs chat --phone +971500000105`: chat yourself. Type text, `/image images/S4_controller_alarm.png`, or `/end`.
+  In mock mode, a sample number replays its scripted chat whatever you type, and other numbers get a generic answer. For a free conversation, use `LLM_MODE=live` with a key.
+
+**2. The reply guard**
+
+```bash
+CHS_MOCK_FAULT=promise uv run chs scenarios S1
+grep -h reply_replaced runs/logs/*S1.jsonl
+```
+
+The AI's "An engineer will arrive at 15:00 today." is replaced by an approved message, and the log says why.
+
+Alternatives:
+
+- `CHS_MOCK_FAULT=junk uv run chs scenarios S1`: the AI returns rubbish. A ticket is still created, with a holding reply.
+- `LLM_MODE=replay uv run chs scenarios S1`: the AI is down, and the same safe path runs.
+
+**3. The dispatcher**
+
+```bash
+uv run chs dispatch list
+```
+
+```bash
+uv run chs dispatch approve WA-261130-003 --time "Tue 1 Dec, 09:00-11:00" --by Asha
+```
+
+Refused: the sender is unverified.
+
+```bash
+uv run chs dispatch approve WA-261130-002 --time "Tue 1 Dec, 09:00-11:00" --by Asha
+```
+
+Approved, and the confirmation goes out in Urdu.
+
+```bash
+uv run chs dispatch approve WA-261130-002 --time "Tue 1 Dec, 14:00-16:00" --by Ravi
+```
+
+Refused: Asha has already approved it.
+
+Alternatives:
+
+- `uv run chs dispatch show WA-261130-002`: the full ticket.
+- `uv run chs dispatch outbox`: every message the dispatcher has sent.
+- `uv run chs dispatch approve WA-261130-003 --time "Tue 1 Dec, 09:00-11:00" --by Asha --callback-verified`: once someone has phoned the unknown sender.
+
+**4. Part B: the triage and the morning summary**
+
+```bash
+uv run chs triage
+```
+
+Then open `out/2026-11-26/summary.md`. Look at the money table, at G04 (gateway GW-E3) and at G06 (the Block B install batch).
+
+Alternatives:
+
+- `CHS_MOCK_FAULT=invent uv run chs triage`: each investigator first names a meter that is not in the data (`MTR-Z999`), and the fact-check sends the finding back. To see it:
+  - `grep -o 'Not accepted[^"]*' out/2026-11-26/work_orders.json | head -1` shows the rejection;
+  - `grep -c MTR-Z999 out/2026-11-26/summary.md` prints 0.
+- `CHS_AI_DAILY_USD=0 uv run chs triage`: the spend cap. You get 33 template drafts and no AI call. Run `uv run chs triage` again to get the AI drafts back.
+- `LLM_MODE=replay uv run chs triage`: the AI is down, so you get 33 template drafts.
+
+**5. The review**
+
+```bash
+uv run chs review --by Asha
+```
+
+At the prompts, type:
+
+- `a` to approve G01;
+- `r`, then `Duplicate of last week`, to reject G02;
+- `e`, then `urgency`, then `this_week`, to edit G03;
+- `q` to quit.
+
+Alternatives:
+
+- `cat out/2026-11-26/approved.md`: the approved work orders, grouped by recipient.
+- `uv run chs review out/2026-11-26 --by Asha`: name the night's folder yourself.
+
+**6. Tests and evals**
+
+```bash
+uv run pytest -q
+uv run chs eval
+```
+
+Alternatives:
+
+- `uv run chs eval --runs 3`: three runs of every case.
+- `CHS_MOCK_FAULT=promise uv run chs eval`: still 0 rules broken, even with a misbehaving AI.
+
+**7. The HTTP service (optional):** see [Run in Docker](#run-in-docker-optional) and the `curl` examples above.
 
 ## Design choices
 
